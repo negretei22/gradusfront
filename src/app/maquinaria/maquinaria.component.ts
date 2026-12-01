@@ -718,9 +718,9 @@ onClickFueraMenuPago() {
   }
 
   // ===== GUARDAR EN DRIVE =====
-  // Escribe las 3 hojas de Drive (Leasing, Seguros y Servicios) con los
-  // datos actuales de la base. El contenido se arma en el back; el front
-  // solo dice que escriba las 3. En Drive siempre van TODOS los activos,
+  // Escribe las 4 hojas de Drive (Leasing, Seguros, Servicios y Reporte)
+  // con los datos actuales de la base. El contenido se arma en el back; el
+  // front solo dice que escriba las 4. En Drive siempre van TODOS los activos,
   // no solo los filtrados en pantalla, porque cada hoja se sobreescribe.
   async guardarEnDrive() {
     if (this.guardandoDrive) return;
@@ -734,7 +734,7 @@ onClickFueraMenuPago() {
           `No se pudieron escribir: ${errores.map((e: any) => e.archivo).join(', ')}. Las demás hojas sí se escribieron.`,
         );
       } else {
-        this.alerts.AlertaVerde('Guardado en Drive', 'Se escribieron las 3 hojas: Leasing, Seguros y Servicios.');
+        this.alerts.AlertaVerde('Guardado en Drive', 'Se escribieron las 4 hojas: Leasing, Seguros, Servicios y Reporte.');
       }
       this.mostrarExportar = false;
     } catch (e: any) {
@@ -1024,8 +1024,9 @@ onClickFueraMenuPago() {
 
     // En Activos ya no se escribe nada solo en Drive al guardar: las hojas
     // se refrescan solas desde su módulo (póliza -> Seguros, servicio ->
-    // Servicios, factura -> Leasing) y el botón Guardar en Drive escribe
-    // las 3. El guardado del activo lo hace el back al mismo tiempo.
+    // Servicios y Reporte, factura -> Leasing y Reporte) y el botón Guardar
+    // en Drive escribe las 4. El guardado del activo lo hace el back al
+    // mismo tiempo.
     this.maquinariaService.getMaquinaria().subscribe(res => {
       this.maquinaria = res as any[];
       this.filtrarMaquinaria();
