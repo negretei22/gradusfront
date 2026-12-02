@@ -92,6 +92,9 @@
                         <button class="btn-pagos-icon" title="Ver pagos" [class.oculto]="c.id_tipo_de_adquisicion == 1"
                             (click)="verPagos(c)">💲</button>
 
+                        <button class="btn-servicios-icon" title="Servicios"
+                            (click)="abrirServicios(c)">🔧</button>
+
                     </div>
                 </td>
             </tr>
@@ -660,5 +663,209 @@
             <button class="btn-primary" (click)="guardarEnDrive()" [disabled]="guardandoDrive">{{ guardandoDrive ? 'Guardando…' : '💾 Guardar en Drive' }}</button>
             <button class="btn-primary" (click)="exportarExcel()">Exportar</button>
         </div>
+    </div>
+</div>
+
+<!-- MODAL SERVICIOS DEL ACTIVO -->
+<div class="modal-backdrop" *ngIf="mostrarServicios" (click)="cerrarServicios()">
+    <div class="modal-card modal-card-servicios" (click)="$event.stopPropagation()">
+        <div class="contratos-header">
+            <h3>🔧 Servicios — {{ activoServicios?.nombre || activoServicios?.numero_serie }}</h3>
+            <button class="btn-primary" (click)="nuevoServicio()">+ Nuevo servicio</button>
+        </div>
+        <p *ngIf="cargandoServicios">Cargando servicios…</p>
+        <p *ngIf="!cargandoServicios && !serviciosActivo.length">Este activo todavía no tiene servicios registrados.</p>
+        <div class="pagos-tabla-wrap" *ngIf="!cargandoServicios && serviciosActivo.length">
+            <table class="gradus-table">
+                <thead>
+                    <tr>
+                        <th>FECHA</th>
+                        <th>RESPONSABLE</th>
+                        <th>TOTAL</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr *ngFor="let s of serviciosActivo">
+                        <td>{{ s.fecha_servicio | date:'dd/MM/yyyy' }}</td>
+                        <td>{{ s.responsable || '-' }}</td>
+                        <td>{{ s.total | currency:'MXN' }}</td>
+                        <td class="actions">
+                            <button *ngIf="contarFotosServicio(s) > 0" class="badge-archivos"
+                                (click)="abrirCarrouselServicio(s)">{{ contarFotosServicio(s) }}</button>
+                            <button class="btn-edit" (click)="editarServicio(s)">✏️</button>
+                            <button class="btn-delete" (click)="eliminarServicio(s.id_servicio)">🗑️</button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="modal-actions">
+            <button class="btn-cancel" (click)="cerrarServicios()">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL FORMULARIO DE SERVICIO -->
+<div class="modal-backdrop" *ngIf="mostrarFormServicio" (click)="cerrarFormServicio()">
+    <div class="modal-card modal-card-servicios-form" (click)="$event.stopPropagation()">
+        <h3>{{ editandoServicio ? 'Editar Servicio' : 'Nuevo Servicio' }}</h3>
+
+        <div class="form-row">
+            <div class="form-group full-width">
+                <label>Activo</label>
+                <input type="text" [value]="(activoServicios?.numero_serie || '') + ' — ' + (activoServicios?.descripcion || activoServicios?.nombre || '')" disabled />
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>Fecha de servicio</label>
+                <input type="date" [(ngModel)]="fecha_servicio" />
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>Total</label>
+                <input type="text" mask="separator.2" thousandSeparator="," prefix="$ " [(ngModel)]="total" placeholder="0.00"
+                    (focus)="onFocusTotalServicio()">
+            </div>
+            <div class="form-group full-width">
+                <label>Comentarios</label>
+                <textarea [ngModel]="comentarios" (ngModelChange)="onComentariosServicioChange($event)"
+                    placeholder="Escribe un comentario..." rows="3" class="uppercase-text"></textarea>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>Servicio programado</label>
+                <input type="number" [(ngModel)]="servicio_programado" placeholder="Ej. 250" />
+            </div>
+            <div class="form-group">
+                <label>Unidad</label>
+                <select [(ngModel)]="unidad_servicio">
+                    <option value="HR">Horas</option>
+                    <option value="KM">Kilómetros</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>Horómetro al servicio</label>
+                <input type="number" [(ngModel)]="horometro_servicio" placeholder="0" />
+            </div>
+            <div class="form-group">
+                <label>Kilometraje</label>
+                <input type="number" [(ngModel)]="kilometraje" placeholder="0" />
+            </div>
+            <div class="form-group">
+                <label>Responsable</label>
+                <input type="text" [(ngModel)]="responsable" placeholder="Nombre del responsable" />
+            </div>
+        </div>
+
+        <!-- FOTOS -->
+        <div class="form-group full-width">
+            <label>Fotos del servicio</label>
+            <div class="panel-documentos" [class.dragover]="dragoverServicio" (dragover)="onDragOverPanelServicio($event)"
+                (dragleave)="onDragLeavePanelServicio($event)" (drop)="onDropPanelServicio($event)">
+                <button type="button" class="panel-header" (click)="panelFotosServicioAbierto = !panelFotosServicioAbierto">
+                    <div class="panel-titulo">
+                        <span class="icono">📁</span>
+                        <span class="titulo">Documentos</span>
+                        <span class="badge-total" *ngIf="fotosExistentesServicio.length + fotosNuevasServicio.length > 0">
+                            {{ fotosExistentesServicio.length + fotosNuevasServicio.length }}
+                        </span>
+                    </div>
+                    <span class="flecha" [class.abierto]="panelFotosServicioAbierto">▼</span>
+                </button>
+
+                <div class="panel-body" [class.abierto]="panelFotosServicioAbierto" (click)="onPanelServicioBodyClick($event)">
+                    <input #fileInputServicio type="file" accept=".jpg,.jpeg,.png,.pdf" multiple hidden
+                        (change)="onFotosServicioSeleccionadas($event)" />
+
+                    <div class="panel-vacio" *ngIf="!fotosExistentesServicio.length && !fotosNuevasServicio.length">
+                        <span class="vacio-icono">📎</span>
+                        <p class="vacio-texto">Arrastra fotos aquí</p>
+                        <p class="vacio-subtexto">JPG o PNG</p>
+                    </div>
+
+                    <div class="grupo-documentos" *ngIf="fotosExistentesServicio.length">
+                        <div class="grupo-titulo">Guardadas</div>
+                        <ul class="lista-documentos lista-guardados">
+                            <li *ngFor="let f of fotosExistentesServicio">
+                                <a class="doc-link" [href]="'http://localhost:3000/uploads/servicios/' + codigoServicio + '/' + f.nombreArchivo"
+                                    target="_blank">
+                                    <span class="doc-icono">{{ esPdfNombreServicio(f.nombreOriginal) ? '📄' : '🖼️' }}</span>
+                                    <span class="doc-nombre">{{ f.nombreOriginal }}</span>
+                                </a>
+                                <button type="button" class="btn-quitar"
+                                    (click)="quitarFotoServicioExistente(f.nombreArchivo); $event.stopPropagation()"
+                                    title="Eliminar foto">✕</button>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div *ngIf="fotosNuevasServicio.length">
+                        <ul class="lista-documentos">
+                            <li *ngFor="let f of fotosNuevasServicio">
+                                <div class="doc-info">
+                                    <span class="doc-icono">{{ esPdfArchivoServicio(f) ? '📄' : '🖼️' }}</span>
+                                    <span class="doc-nombre">{{ f.name }}</span>
+                                </div>
+                                <span class="badge-pendiente">Pendiente</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-actions">
+            <button class="btn-cancel" (click)="cerrarFormServicio()">Cancelar</button>
+            <button class="btn-primary" (click)="guardarServicio()">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<!-- CARRUSEL DE FOTOS DEL SERVICIO -->
+<div class="gradus-carousel-backdrop" *ngIf="mostrarCarrouselServicio" (click)="cerrarCarrouselServicio()" style="z-index:10000;">
+    <div class="carousel-container" (click)="$event.stopPropagation()">
+
+        <div class="carousel-counter">
+            {{ indiceCarrouselServicio + 1 }} / {{ fotosCarrouselServicio.length }}
+        </div>
+
+        <button class="carousel-close" (click)="cerrarCarrouselServicio()">✕</button>
+
+        <div class="carousel-image-wrapper">
+            <ng-container *ngIf="esPdfUrlServicio(fotosCarrouselServicio[indiceCarrouselServicio]); else imagenServicioView">
+                <iframe [src]="fotosCarrouselServicio[indiceCarrouselServicio] | safeUrl" class="carousel-pdf-viewer"></iframe>
+            </ng-container>
+            <ng-template #imagenServicioView>
+                <img [src]="fotosCarrouselServicio[indiceCarrouselServicio]" alt="Foto del servicio" />
+            </ng-template>
+        </div>
+
+        <button class="carousel-nav carousel-prev" *ngIf="indiceCarrouselServicio > 0" (click)="anteriorServicio()">‹</button>
+        <button class="carousel-nav carousel-next" *ngIf="indiceCarrouselServicio < fotosCarrouselServicio.length - 1"
+            (click)="siguienteServicio()">›</button>
+
+        <div class="carousel-thumbnails" *ngIf="fotosCarrouselServicio.length > 1">
+            <ng-container *ngFor="let img of fotosCarrouselServicio; let i = index">
+                <img *ngIf="!esPdfUrlServicio(img)" [src]="img" [class.active]="i === indiceCarrouselServicio" (click)="indiceCarrouselServicio = i" />
+                <div *ngIf="esPdfUrlServicio(img)" class="thumb-pdf" [class.active]="i === indiceCarrouselServicio" (click)="indiceCarrouselServicio = i">
+                    📄
+                </div>
+            </ng-container>
+        </div>
+
+        <button class="carousel-descargar" (click)="descargar(fotosCarrouselServicio[indiceCarrouselServicio])">
+            ⬇ Descargar
+        </button>
+
     </div>
 </div>

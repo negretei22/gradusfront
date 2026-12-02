@@ -8,6 +8,7 @@ import { Component, ElementRef, ViewChild } from '@angular/core';
 import { Pipe, PipeTransform } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { FinanzasService } from '../services/finanzas.service';
+import { ServicioService } from '../servicios/servicio.service';
 import { firstValueFrom } from 'rxjs';
 import * as XLSX from 'xlsx-js-style';
 import { saveAs } from 'file-saver';
@@ -32,9 +33,11 @@ export class SafeUrlPipe implements PipeTransform {
 export class MaquinariaComponent {
 
   @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
+  @ViewChild('fileInputServicio') fileInputServicio!: ElementRef<HTMLInputElement>;
 
   constructor(private maquinariaService: MaquinariaService,
     private finanzasService: FinanzasService,
+    private servicioService: ServicioService,
     private alerts: AlertsService
   ) { }
 
@@ -703,6 +706,269 @@ onClickFueraMenuPago() {
     if (!this.documento_poliza) return;
     const serie = this.activoPoliza?.numero_serie || this.numero_serie;
     window.open(`http://localhost:3000/uploads/activos/${serie}/${this.documento_poliza}`, '_blank');
+  }
+
+  // ===== SERVICIOS DEL ACTIVO (antes módulo Servicios del menú) =====
+  // El botón 🔧 del renglón abre el historial de servicios de ese activo;
+  // el activo ya va puesto, sin buscador. El formulario es el mismo que
+  // tenía la pantalla de Servicios (mismos campos y mismas fotos).
+  mostrarServicios = false;
+  cargandoServicios = false;
+  activoServicios: any = null;
+  serviciosActivo: any[] = [];
+
+  mostrarFormServicio = false;
+  editandoServicio = false;
+  id_servicio: number | null = null;
+  codigoServicio = '';
+  fecha_servicio = '';
+  servicio_programado: number | null = null;
+  unidad_servicio = 'HR';
+  horometro_servicio: number | null = null;
+  kilometraje: number | null = null;
+  responsable = '';
+  total: number | null = null;
+  comentarios = '';
+  detalles: { descripcion: string }[] = [];
+  fotosNuevasServicio: File[] = [];
+  fotosExistentesServicio: { nombreOriginal: string; nombreArchivo: string }[] = [];
+  panelFotosServicioAbierto = false;
+  dragoverServicio = false;
+
+  mostrarCarrouselServicio = false;
+  fotosCarrouselServicio: string[] = [];
+  indiceCarrouselServicio = 0;
+  codigoCarrouselServicio = '';
+
+  abrirServicios(c: any) {
+    this.activoServicios = c;
+    this.mostrarServicios = true;
+    this.cargarServiciosActivo();
+  }
+
+  cerrarServicios() {
+    this.mostrarServicios = false;
+    this.activoServicios = null;
+    this.serviciosActivo = [];
+  }
+
+  cargarServiciosActivo() {
+    if (!this.activoServicios) return;
+    this.cargandoServicios = true;
+    this.servicioService.getServicios().subscribe({
+      next: (res: any) => {
+        const id = this.activoServicios.id_maquinaria;
+        this.serviciosActivo = (res as any[])
+          .filter((s: any) => s.id_activo === id)
+          .sort((a: any, b: any) => {
+            const fa = (a.fecha_servicio || '').toString();
+            const fb = (b.fecha_servicio || '').toString();
+            if (fa !== fb) return fb.localeCompare(fa);
+            return (b.id_servicio || 0) - (a.id_servicio || 0);
+          });
+        this.cargandoServicios = false;
+      },
+      error: () => { this.cargandoServicios = false; }
+    });
+  }
+
+  nuevoServicio() {
+    this.resetFormServicio();
+    this.mostrarFormServicio = true;
+  }
+
+  cerrarFormServicio() {
+    this.mostrarFormServicio = false;
+    this.editandoServicio = false;
+    this.id_servicio = null;
+    this.resetFormServicio();
+  }
+
+  resetFormServicio() {
+    this.fecha_servicio = '';
+    this.codigoServicio = '';
+    this.total = 0;
+    this.comentarios = '';
+    this.servicio_programado = null;
+    this.unidad_servicio = 'HR';
+    this.horometro_servicio = null;
+    this.kilometraje = null;
+    this.responsable = '';
+    this.detalles = [];
+    this.fotosNuevasServicio = [];
+    this.fotosExistentesServicio = [];
+    this.panelFotosServicioAbierto = false;
+  }
+
+  onFocusTotalServicio() {
+    if (this.total === 0) this.total = null;
+  }
+
+  onComentariosServicioChange(value: string) {
+    this.comentarios = value.toUpperCase();
+  }
+
+  async guardarServicio() {
+    if (!this.activoServicios) return;
+    const formData = new FormData();
+    formData.append('id_activo', this.activoServicios.id_maquinaria.toString());
+    formData.append('fecha_servicio', this.fecha_servicio);
+    formData.append('servicio_programado', (this.servicio_programado ?? '').toString());
+    formData.append('unidad_servicio', this.unidad_servicio);
+    formData.append('horometro_servicio', (this.horometro_servicio ?? '').toString());
+    formData.append('kilometraje', (this.kilometraje ?? '').toString());
+    formData.append('responsable', this.responsable);
+    formData.append('total', (this.total ?? 0).toString());
+    formData.append('comentarios', this.comentarios.toString());
+    formData.append('detalles', JSON.stringify(this.detalles));
+    formData.append('fotos_existentes', JSON.stringify(this.fotosExistentesServicio));
+    this.fotosNuevasServicio.forEach(f => formData.append('fotos', f));
+
+    if (this.editandoServicio && this.id_servicio) {
+      formData.append('id_servicio', this.id_servicio.toString());
+      await this.servicioService.updateServicio(formData);
+    } else {
+      await this.servicioService.saveServicio(formData);
+    }
+
+    this.alerts.AlertaVerde('', 'Servicio guardado correctamente');
+    this.cargarServiciosActivo();
+    // Refresca la lista para que el último servicio (Excel / Reporte) quede al día
+    this.maquinariaService.getMaquinaria().subscribe(res => {
+      this.maquinaria = res as any[];
+      this.filtrarMaquinaria();
+    });
+    this.cerrarFormServicio();
+  }
+
+  editarServicio(s: any) {
+    this.editandoServicio = true;
+    this.id_servicio = s.id_servicio;
+    this.codigoServicio = s.codigo;
+    this.fecha_servicio = s.fecha_servicio ? s.fecha_servicio.toString().split('T')[0] : '';
+    this.total = s.total;
+    this.comentarios = s.comentarios;
+    this.servicio_programado = s.servicio_programado;
+    this.unidad_servicio = s.unidad_servicio ?? 'HR';
+    this.horometro_servicio = s.horometro_servicio;
+    this.kilometraje = s.kilometraje;
+    this.responsable = s.responsable ?? '';
+    this.detalles = s.detalles?.length ? s.detalles.map((d: any) => ({ descripcion: d.descripcion })) : [];
+    this.fotosExistentesServicio = s.fotos ?? [];
+    this.fotosNuevasServicio = [];
+    this.mostrarFormServicio = true;
+  }
+
+  async eliminarServicio(id: number) {
+    if (!confirm('¿Eliminar este servicio?')) return;
+    await this.servicioService.deleteServicio(id);
+    this.cargarServiciosActivo();
+    this.maquinariaService.getMaquinaria().subscribe(res => {
+      this.maquinaria = res as any[];
+      this.filtrarMaquinaria();
+    });
+  }
+
+  // ===== FOTOS DEL SERVICIO =====
+  onDragOverPanelServicio(e: DragEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    this.dragoverServicio = true;
+  }
+  onDragLeavePanelServicio(e: DragEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    this.dragoverServicio = false;
+  }
+  onDropPanelServicio(e: DragEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    this.dragoverServicio = false;
+    this.panelFotosServicioAbierto = true;
+    const files = e.dataTransfer?.files;
+    if (files) this.procesarFotosServicio(files);
+  }
+  onPanelServicioBodyClick(e: Event) {
+    const target = e.target as HTMLElement;
+    if (target.closest('button') || target.closest('a') || target.closest('li')) return;
+    this.fileInputServicio.nativeElement.click();
+  }
+  onFotosServicioSeleccionadas(e: Event) {
+    const input = e.target as HTMLInputElement;
+    if (input.files && input.files.length) {
+      this.procesarFotosServicio(input.files);
+    }
+    input.value = '';
+  }
+  procesarFotosServicio(files: FileList) {
+    const permitidos = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      if (!permitidos.includes(f.type)) {
+        alert(`"${f.name}" no es válido. Solo JPG/PNG/PDF.`);
+        continue;
+      }
+      const yaExiste = this.fotosNuevasServicio.some(x => x.name === f.name && x.size === f.size)
+        || this.fotosExistentesServicio.some(x => x.nombreOriginal === f.name);
+      if (!yaExiste) this.fotosNuevasServicio.push(f);
+    }
+    this.panelFotosServicioAbierto = true;
+  }
+
+  esPdfArchivoServicio(file: File): boolean {
+    return file.type === 'application/pdf';
+  }
+
+  esPdfNombreServicio(nombre: string): boolean {
+    return nombre?.toLowerCase().endsWith('.pdf');
+  }
+
+  esPdfUrlServicio(url: string): boolean {
+    return url?.toLowerCase().endsWith('.pdf');
+  }
+
+  quitarFotoServicioExistente(nombreArchivo: string) {
+    this.fotosExistentesServicio = this.fotosExistentesServicio.filter(f => f.nombreArchivo !== nombreArchivo);
+  }
+
+  fotosDeServicio(s: any): { nombreOriginal: string; nombreArchivo: string }[] {
+    return s.fotos ?? [];
+  }
+
+  contarFotosServicio(s: any): number {
+    return this.fotosDeServicio(s).length;
+  }
+
+  // ===== CARRUSEL DE FOTOS DEL SERVICIO =====
+  abrirCarrouselServicio(s: any) {
+    this.codigoCarrouselServicio = s.codigo;
+    this.fotosCarrouselServicio = this.fotosDeServicio(s).map(f =>
+      `http://localhost:3000/uploads/servicios/${s.codigo}/${f.nombreArchivo}`
+    );
+    this.indiceCarrouselServicio = 0;
+    this.mostrarCarrouselServicio = true;
+  }
+
+  cerrarCarrouselServicio() {
+    this.mostrarCarrouselServicio = false;
+    this.fotosCarrouselServicio = [];
+    this.indiceCarrouselServicio = 0;
+  }
+
+  anteriorServicio() {
+    if (this.indiceCarrouselServicio > 0) this.indiceCarrouselServicio--;
+  }
+
+  siguienteServicio() {
+    if (this.indiceCarrouselServicio < this.fotosCarrouselServicio.length - 1) this.indiceCarrouselServicio++;
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onKeydownCarrouselServicio(event: KeyboardEvent) {
+    if (!this.mostrarCarrouselServicio) return;
+    if (event.key === 'Escape') this.cerrarCarrouselServicio();
+    if (event.key === 'ArrowRight') this.siguienteServicio();
+    if (event.key === 'ArrowLeft') this.anteriorServicio();
   }
 
   // ===== EXPORTAR EXCEL (reporte de maquinaria, 21 columnas en 4 grupos: activo, leasing, servicio y seguro) =====
