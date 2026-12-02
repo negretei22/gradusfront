@@ -89,9 +89,9 @@ export class BancosCajaChicaComponent implements OnInit {
         this.exportarExcel(this.exportarConCaja);
     }
 
-    // Escribe el mes que se está viendo en la hoja de Saldos de Drive.
+    // Escribe el mes que se está viendo en la hoja de Saldos Histórico.
     // En Drive siempre va el mes completo (Banorte + Caja Chica).
-    // Al guardar, ese mes queda como el que se exporta de aquí en adelante.
+    // Al guardar, ese mes queda guardado como el último exportado al Histórico.
     guardarEnDrive() {
         if (this.guardandoDrive) return;
         this.guardandoDrive = true;
@@ -100,7 +100,7 @@ export class BancosCajaChicaComponent implements OnInit {
                 this.guardandoDrive = false;
                 this.mesEnDrive = { anio: this.filtroAnio, mes: this.filtroMes };
                 this.showExportar = false;
-                this.alerts.AlertaVerde('Guardado en Drive', `${this.nombreMes} ${this.filtroAnio}.`);
+                this.alerts.AlertaVerde('Guardado en Saldos Histórico', `${this.nombreMes} ${this.filtroAnio}.`);
             },
             error: (e) => {
                 this.guardandoDrive = false;
