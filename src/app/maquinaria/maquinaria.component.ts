@@ -593,6 +593,11 @@ onClickFueraMenuPago() {
     return !!(c.numero_poliza || c.aseguradora);
   }
 
+  // La llave se pinta de azul cuando el activo ya tiene al menos un servicio
+  tieneServicio(c: any): boolean {
+    return !!c.ultimo_fecha_servicio;
+  }
+
   polizaVencida(c: any): boolean {
     if (!c.fecha_fin_poliza) return false;
     const fin = c.fecha_fin_poliza.toString().split('T')[0];

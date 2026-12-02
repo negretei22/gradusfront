@@ -92,7 +92,7 @@
                         <button class="btn-pagos-icon" title="Ver pagos" [class.oculto]="c.id_tipo_de_adquisicion == 1"
                             (click)="verPagos(c)">💲</button>
 
-                        <button class="btn-servicios-icon" title="Servicios"
+                        <button class="btn-servicios-icon" title="Servicios" [class.con-servicio]="tieneServicio(c)"
                             (click)="abrirServicios(c)">🔧</button>
 
                     </div>
