@@ -211,11 +211,11 @@
 
         <div class="modal-actions">
             <button class="btn-cancel" (click)="showExportar = false">Cancelar</button>
-            <button class="btn-primary" (click)="guardarEnDrive()" [disabled]="guardandoDrive">{{ guardandoDrive ? 'Guardando…' : '💾 Guardar en Drive' }}</button>
+            <button class="btn-primary" (click)="guardarEnDrive()" [disabled]="guardandoDrive">{{ guardandoDrive ? 'Guardando…' : '💾 Guardar en Histórico' }}</button>
             <button class="btn-primary" (click)="confirmarExportar()">Exportar</button>
         </div>
-        <p style="font-size:12px; color:#666; margin:10px 0 0;">En Drive se escribe el mes completo (Banorte + Caja Chica) en la hoja de Saldos.</p>
-        <p *ngIf="mesEnDrive" style="font-size:12px; color:#666; margin:6px 0 0;">Mes que se está exportando a Drive: <b>{{ nombreMesEnDrive }} {{ mesEnDrive.anio }}</b>. Al guardar, el mes que se está viendo queda como el que se actualiza solo.</p>
+        <p style="font-size:12px; color:#666; margin:10px 0 0;">En el Histórico se escribe el mes completo (Banorte + Caja Chica). La hoja de Saldos actual siempre lleva el mes en curso.</p>
+        <p *ngIf="mesEnDrive" style="font-size:12px; color:#666; margin:6px 0 0;">Último mes exportado al Histórico: <b>{{ nombreMesEnDrive }} {{ mesEnDrive.anio }}</b>. Al guardar, el mes que se está viendo se escribe en esa hoja.</p>
     </div>
 </div>
 
