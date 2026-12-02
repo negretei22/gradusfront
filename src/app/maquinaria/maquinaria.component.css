@@ -971,7 +971,7 @@ select {
    (0,3,1 contra 0,3,0) y sin él el fondo queda transparente aunque
    la clase sí se aplique. */
 .acciones-wrap .btn-servicios-icon.con-servicio {
-  background-color: #2E75B6;
+  background-color: #8AA9C6;
   border-radius: 50%;
   padding: 0;
   width: 30px;
