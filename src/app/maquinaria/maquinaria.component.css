@@ -69,7 +69,7 @@
   cursor: pointer;
   font-size: 16px;
   margin-right: 0;
-  padding: 2px;
+  padding: 0;
   line-height: 1;
 }
 
@@ -813,13 +813,12 @@ select {
   gap: 0;
 }
 
-/* Editar/eliminar no tenían padding propio y usaban el del navegador (~6px
-   por lado); con 2px quedan igual de juntos que los demás iconos. El
-   selector lleva .acciones-wrap porque .actions button le gana en
-   especificidad. */
+/* Ivo los quiere todavía más juntos: padding 0 en todos los botones de
+   acciones (antes 2px por lado, 4px entre iconos). El selector lleva
+   .acciones-wrap porque .actions button le gana en especificidad. */
 .acciones-wrap .btn-edit,
 .acciones-wrap .btn-delete {
-  padding: 2px;
+  padding: 0;
   font-size: 1.1rem;
   line-height: 1;
 }
@@ -831,7 +830,7 @@ select {
 
 /* Lugar reservado para el círculo de archivos, para que no se corran los iconos */
 .slot-archivos {
-  width: 28px;
+  width: 26px;
   display: flex;
   justify-content: center;
   flex-shrink: 0;
@@ -840,7 +839,7 @@ select {
 .btn-pagos-icon {
   background: none;
   border: none;
-  padding: 2px;
+  padding: 0;
   font-size: 1.1rem;
   line-height: 1;
   cursor: pointer;
@@ -954,7 +953,7 @@ select {
 .btn-poliza-icon {
   background: none;
   border: none;
-  padding: 2px;
+  padding: 0;
   font-size: 1.1rem;
   line-height: 1;
   cursor: pointer;
@@ -964,7 +963,7 @@ select {
 .btn-servicios-icon {
   background: none;
   border: none;
-  padding: 2px;
+  padding: 0;
   font-size: 1.1rem;
   line-height: 1;
   cursor: pointer;
