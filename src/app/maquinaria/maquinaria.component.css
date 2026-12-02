@@ -950,6 +950,40 @@ select {
   flex-shrink: 0;
 }
 
+.btn-servicios-icon {
+  background: none;
+  border: none;
+  padding: 2px;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.btn-servicios-icon:hover {
+  transform: scale(1.15);
+}
+
+.uppercase-text {
+  text-transform: uppercase;
+}
+
+/* Modal de servicios del activo: ancho como el de pagos */
+.modal-card.modal-card-servicios {
+  width: 96%;
+  max-width: 900px;
+  max-height: 94vh;
+  overflow-y: auto;
+  padding: 28px 32px;
+}
+
+.modal-card.modal-card-servicios-form {
+  width: 92%;
+  max-width: 860px;
+  max-height: 94vh;
+  overflow-y: auto;
+}
+
 .btn-poliza-icon:hover {
   transform: scale(1.15);
 }
