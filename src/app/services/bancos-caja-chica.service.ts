@@ -24,4 +24,9 @@ export class BancosCajaChicaService {
     guardarEnDrive(anio: number, mes: number): Observable<any> {
         return this.http.post(`${API_URL}/exportar-drive`, { anio, mes });
     }
+
+    // Mes que se está exportando a la hoja de Saldos (guardado en la base).
+    getMesExportacion(): Observable<any> {
+        return this.http.get<any>(`${API_URL}/mes-exportacion`);
+    }
 }

@@ -26,6 +26,8 @@ export class BancosCajaChicaComponent implements OnInit {
 
     filtroAnio = new Date().getFullYear();
     filtroMes = new Date().getMonth() + 1;
+    // Mes que se está exportando a la hoja de Saldos (guardado en la base).
+    mesEnDrive: any = null;
     mesesVisibles: any[] = [];
     showExportar = false;
     exportarConCaja = true;
@@ -63,6 +65,10 @@ export class BancosCajaChicaComponent implements OnInit {
 
     ngOnInit() {
         this.mesesVisibles = this.meses.filter(m => m.value <= this.filtroMes);
+        this.service.getMesExportacion().subscribe({
+            next: res => this.mesEnDrive = res,
+            error: () => { }
+        });
         this.cargar();
     }
 
@@ -73,6 +79,11 @@ export class BancosCajaChicaComponent implements OnInit {
         return this.meses.find(m => m.value === this.filtroMes)?.text;
     }
 
+    get nombreMesEnDrive() {
+        if (!this.mesEnDrive) return '';
+        return this.meses.find(m => m.value === Number(this.mesEnDrive.mes))?.text ?? '';
+    }
+
     confirmarExportar() {
         this.showExportar = false;
         this.exportarExcel(this.exportarConCaja);
@@ -80,12 +91,14 @@ export class BancosCajaChicaComponent implements OnInit {
 
     // Escribe el mes que se está viendo en la hoja de Saldos de Drive.
     // En Drive siempre va el mes completo (Banorte + Caja Chica).
+    // Al guardar, ese mes queda como el que se exporta de aquí en adelante.
     guardarEnDrive() {
         if (this.guardandoDrive) return;
         this.guardandoDrive = true;
         this.service.guardarEnDrive(this.filtroAnio, this.filtroMes).subscribe({
             next: () => {
                 this.guardandoDrive = false;
+                this.mesEnDrive = { anio: this.filtroAnio, mes: this.filtroMes };
                 this.showExportar = false;
                 this.alerts.AlertaVerde('Guardado en Drive', `${this.nombreMes} ${this.filtroAnio}.`);
             },

@@ -215,6 +215,7 @@
             <button class="btn-primary" (click)="confirmarExportar()">Exportar</button>
         </div>
         <p style="font-size:12px; color:#666; margin:10px 0 0;">En Drive se escribe el mes completo (Banorte + Caja Chica) en la hoja de Saldos.</p>
+        <p *ngIf="mesEnDrive" style="font-size:12px; color:#666; margin:6px 0 0;">Mes que se está exportando a Drive: <b>{{ nombreMesEnDrive }} {{ mesEnDrive.anio }}</b>. Al guardar, el mes que se está viendo queda como el que se actualiza solo.</p>
     </div>
 </div>
 
