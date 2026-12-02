@@ -16,7 +16,6 @@ import { MonitorProcedimientosComponent } from './monitor-procedimientos/monitor
 import { CajaChicaComponent } from './caja-chica/caja-chica.component';
 import { BancosCajaChicaComponent } from './bancos-caja-chica/bancos-caja-chica.compenent';
 import { ObraPuertoPenascoComponent } from './obra-puerto-penasco/obra-puerto-penasco.component';
-import { ServicioComponent } from './servicios/servicio.component';
 
 export const routes: Route[] = [
   // 🔓 PÚBLICO — sin menú lateral
@@ -81,11 +80,6 @@ export const routes: Route[] = [
       {
         path: 'obra-puerto-penasco',
         component: ObraPuertoPenascoComponent,
-        canActivate: [moduloGuard],
-      },
-      {
-        path: 'servicios',
-        component: ServicioComponent,
         canActivate: [moduloGuard],
       },
       {
