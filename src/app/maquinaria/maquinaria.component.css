@@ -810,7 +810,18 @@ select {
   align-items: center;
   justify-content: flex-end;
   flex-wrap: nowrap;
-  gap: 2px;
+  gap: 0;
+}
+
+/* Editar/eliminar no tenían padding propio y usaban el del navegador (~6px
+   por lado); con 2px quedan igual de juntos que los demás iconos. El
+   selector lleva .acciones-wrap porque .actions button le gana en
+   especificidad. */
+.acciones-wrap .btn-edit,
+.acciones-wrap .btn-delete {
+  padding: 2px;
+  font-size: 1.1rem;
+  line-height: 1;
 }
 
 /* Celda de acciones más angosta para que los iconos queden juntos */
