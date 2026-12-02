@@ -965,11 +965,18 @@ select {
 }
 
 /* El emoji no se puede teñir con color, así que cuando el activo tiene
-   servicio la llave va sobre un círculo azul */
+   servicio la llave va sobre un círculo azul. El círculo es de 30px para
+   que el azul se vea sí o sí (con 3px de relleno el aro quedaba tan delgado
+   que no se notaba). */
 .btn-servicios-icon.con-servicio {
-  background: #2E75B6;
+  background-color: #2E75B6;
   border-radius: 50%;
-  padding: 3px;
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .uppercase-text {
