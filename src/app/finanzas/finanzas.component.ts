@@ -98,6 +98,7 @@ export class FinanzasComponent implements OnInit {
   tipo_movimiento_id: number = 0
   fecha_pago: string = '0000-00-00'
   fecha_factura: string = '0000-00-00'
+  sin_factura: boolean = false;
   concepto: string = ''
   importe_sin_iva: number | null = null;
   iva_acreditable: number | null = null;
@@ -624,6 +625,7 @@ export class FinanzasComponent implements OnInit {
   onCategoriaChange() {
     if (+this.categoria_id === 10) {
       this.fecha_factura = '1900-01-01';
+      this.sin_factura = true;
     }
     if (!this.mostrarDondeAplica) {
       this.donde_aplica = null;
@@ -635,6 +637,20 @@ export class FinanzasComponent implements OnInit {
     const codigoActual = this.donde_aplica === null ? null : +this.donde_aplica;
     if (codigoActual !== null && this.opcionesDondeAplicaCatalogo.length > 0 && !this.opcionesDondeAplica.some(o => o.codigo === codigoActual)) {
       this.donde_aplica = null;
+    }
+  }
+
+  // "Sin factura": deshabilita la fecha y la deja en el centinela '0000-00-00'
+  // que el back ya entiende como "sin fecha de factura" (usa fecha_pago).
+  onSinFacturaChange() {
+    if (this.sin_factura) {
+      this.fecha_factura = '0000-00-00';
+    } else if (
+      this.fecha_factura === '0000-00-00' ||
+      this.fecha_factura === '1899-11-30' ||
+      this.fecha_factura === '1900-01-01'
+    ) {
+      this.fecha_factura = '';
     }
   }
 
@@ -894,6 +910,7 @@ export class FinanzasComponent implements OnInit {
     this.titulo = 'Nuevo Movimento Financiero';
     this.textoBoton = 'Guardar';
     this.donde_aplica = null;
+    this.sin_factura = false;
     this.folio_fiscal = '';
     this.rfc = '';
     this.razon_social = '';
@@ -1144,6 +1161,11 @@ export class FinanzasComponent implements OnInit {
       this.categoria_id = +data.categoria_id;
       this.fecha_pago = data.fecha_pago ? data.fecha_pago.split('T')[0] : '';
       this.fecha_factura = data.fecha_factura ? data.fecha_factura.split('T')[0] : '';
+      this.sin_factura =
+        !this.fecha_factura ||
+        this.fecha_factura === '0000-00-00' ||
+        this.fecha_factura === '1899-11-30' ||
+        this.fecha_factura === '1900-01-01';
       this.folio_fiscal = data.folio_fiscal;
       this.rfc = data.rfc;
       this.razon_social = data.razon_social;
@@ -1736,9 +1758,11 @@ export class FinanzasComponent implements OnInit {
     formData.append('id', String(this.id) ?? '');
     formData.append('tipo_movimiento_id', String(this.tipo_movimiento_id));
     formData.append('fecha_pago', this.fecha_pago ? this.fecha_pago : '0000-00-00');
-    const fecha = this.fecha_factura
-      ? this.fecha_factura
-      : await this.getPrimerDiaMes();
+    const fecha = this.sin_factura
+      ? '0000-00-00'
+      : this.fecha_factura
+        ? this.fecha_factura
+        : await this.getPrimerDiaMes();
 
     formData.append('fecha_factura', fecha);
     formData.append('concepto', this.concepto.toUpperCase());

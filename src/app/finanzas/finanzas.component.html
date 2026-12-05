@@ -367,7 +367,11 @@
 
         <div class="form-group">
           <label>Fecha de Factura</label>
-          <input type="date" name="fechaFactura" [(ngModel)]="fecha_factura">
+          <input type="date" name="fechaFactura" [(ngModel)]="fecha_factura" [disabled]="sin_factura">
+          <label class="check-pago" style="margin-top: 8px;">
+            <input type="checkbox" [(ngModel)]="sin_factura" (change)="onSinFacturaChange()">
+            <span>Sin factura</span>
+          </label>
         </div>
       </div>
 
