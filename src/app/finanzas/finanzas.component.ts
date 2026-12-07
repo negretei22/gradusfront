@@ -119,6 +119,7 @@ export class FinanzasComponent implements OnInit {
   iva: number = 16; // default
   tab = 'todos';
   cargandoFormulario = false;
+  guardando = false;
   mesesVisibles: any[] = [];
   metodoPagoFiltro: number = 0;
   expandidoKey: string | null = null;
@@ -1738,6 +1739,8 @@ export class FinanzasComponent implements OnInit {
 
   async saveMovimiento() {
 
+    if (this.guardando) return;
+
     const formData = new FormData();
 
     if (this.pago_dividido) {
@@ -1747,6 +1750,8 @@ export class FinanzasComponent implements OnInit {
       }
       this.recalcularTotal();
     }
+
+    this.guardando = true;
 
     formData.append('pago_dividido', this.pago_dividido ? '1' : '0');
     formData.append('pagos', JSON.stringify(
@@ -1824,6 +1829,8 @@ export class FinanzasComponent implements OnInit {
 
     } catch (err: any) {
       console.log(err);
+    } finally {
+      this.guardando = false;
     }
   }
 

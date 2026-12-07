@@ -588,7 +588,7 @@
       <!-- BOTONES -->
       <div class="modal-actions">
         <button class="btn-cancel" (click)="closeModal()">Cancelar</button>
-        <button class="btn-primary" (click)="saveMovimiento()">{{textoBoton}}</button>
+        <button class="btn-primary" (click)="saveMovimiento()" [disabled]="guardando">{{ guardando ? 'Guardando...' : textoBoton }}</button>
       </div>
 
     </div>

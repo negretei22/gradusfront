@@ -588,6 +588,11 @@
   opacity: 0.9;
 }
 
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* FORM GRID */
 .form-row--espaciada {
   margin-bottom: 12px;
