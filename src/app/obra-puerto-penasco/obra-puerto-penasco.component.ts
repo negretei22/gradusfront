@@ -16,6 +16,7 @@ interface Movimiento {
   importe_sin_iva: number;
   metodo_pago_id: number;
   donde_aplica?: number | string;
+  folio_fiscal?: string;
 }
 
 @Component({
@@ -194,29 +195,46 @@ export class ObraPuertoPenascoComponent implements OnInit {
   exportarExcel(): void {
     const datos = this.movimientosVisibles();
 
+    const encabezados = [
+      'No.', 'Orden', 'Pagado a', 'Concepto', 'Obra',
+      'Monto total Orden de Compra', 'Monto pagado por GRADUS', 'Restante',
+      'Fecha de pago', 'Forma de pago', 'Folio Fiscal',
+      'Estatus para GRADUS', 'Fecha de reembolso a GRADUS'
+    ];
+
     const filas = datos.map((m: Movimiento, i: number) => ({
-      '#': i + 1,
-      'Fecha Pago': this.formatearFecha(m.fecha_pago),
-      'Fecha Factura': this.formatearFecha(m.fecha_factura),
-      'Razón Social': m.razon_social,
+      'No.': i + 1,
+      'Orden': '',
+      'Pagado a': m.razon_social,
       'Concepto': m.concepto,
-      'Monto': Number(m.importe_sin_iva || 0),
-      'Método de Pago': this.nombreMetodoPago(m.metodo_pago_id),
-      'Ubicación': this.nombreObraDe(m.donde_aplica)
+      'Obra': this.nombreObraDe(m.donde_aplica),
+      'Monto total Orden de Compra': Number(m.importe_sin_iva || 0),
+      'Monto pagado por GRADUS': Number(m.importe_sin_iva || 0),
+      'Restante': 0,
+      'Fecha de pago': this.formatearFecha(m.fecha_pago),
+      'Forma de pago': this.nombreMetodoPago(m.metodo_pago_id),
+      'Folio Fiscal': m.folio_fiscal || '',
+      'Estatus para GRADUS': '',
+      'Fecha de reembolso a GRADUS': ''
     }));
 
-    const ws = XLSX.utils.json_to_sheet(filas);
+    const ws = XLSX.utils.json_to_sheet(filas, { header: encabezados });
 
     // Ancho de columnas
     ws['!cols'] = [
-      { wch: 5 }, { wch: 12 }, { wch: 14 }, { wch: 30 },
-      { wch: 45 }, { wch: 14 }, { wch: 16 }, { wch: 18 }
+      { wch: 5 }, { wch: 10 }, { wch: 30 }, { wch: 45 }, { wch: 20 },
+      { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 13 }, { wch: 20 },
+      { wch: 38 }, { wch: 18 }, { wch: 18 }
     ];
 
-    // Formato de moneda en la columna Monto (F)
+    // Formato de moneda en Monto total (F), Pagado (G) y Restante (H);
+    // Restante va con fórmula para que se recalcule al capturar.
     for (let r = 2; r <= filas.length + 1; r++) {
-      const celda = ws[`F${r}`];
-      if (celda) celda.z = '"$"#,##0.00';
+      for (const col of ['F', 'G']) {
+        const celda = ws[`${col}${r}`];
+        if (celda) celda.z = '"$"#,##0.00';
+      }
+      ws[`H${r}`] = { t: 'n', f: `F${r}-G${r}`, z: '"$"#,##0.00' };
     }
 
     const rango = XLSX.utils.decode_range(ws['!ref']!);
