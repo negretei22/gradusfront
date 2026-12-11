@@ -87,10 +87,15 @@ export class ObraPuertoPenascoComponent implements OnInit {
     return this.meses.filter(m => m.value === 0 || m.value <= mesActual);
   }
 
-  // Movimientos de la obra seleccionada (todos si obraFiltro = 0)
+  // Movimientos de la obra seleccionada. En TODAS (obraFiltro = 0) solo los
+  // de obras activas: los de obras inactivas (Hermosillo) o sin obra asignada
+  // no cuentan en este módulo, para que el general sume igual que las tarjetas.
   get movimientosObra(): any[] {
-    if (this.obraFiltro === 0) return this.movimientos;
-    return this.movimientos.filter(m => Number(m.donde_aplica) === this.obraFiltro);
+    if (this.obraFiltro !== 0) {
+      return this.movimientos.filter(m => Number(m.donde_aplica) === this.obraFiltro);
+    }
+    const activas = new Set(this.obras.filter(o => o.value !== 0).map(o => o.value));
+    return this.movimientos.filter(m => activas.has(Number(m.donde_aplica)));
   }
 
   get nombreObra(): string {
