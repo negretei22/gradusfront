@@ -1,3 +1,11 @@
+<div class="obras-label">OBRAS</div>
+<div class="obras-cards">
+    <div *ngFor="let obra of obras" class="obra-card" [class.activo]="obra.value === obraFiltro"
+        (click)="seleccionarObra(obra.value)">
+        {{ obra.text }}
+    </div>
+</div>
+
 <div class="meses-cards">
     <div *ngFor="let mes of mesesVisibles" class="mes-card" [class.activo]="mes.value === filtroMes"
         (click)="seleccionarMes(mes.value)">
@@ -5,10 +13,18 @@
     </div>
 </div>
 
-<div class="finance-cards">
+<div class="finance-cards" *ngIf="obraFiltro !== 0">
     <div class="finance-card gasto-card" [class.abierta]="mostrarDetalle === 'general'"
         (click)="toggleDetalle('general')">
-        <h4>GASTOS GENERAL OBRA PUERTO PEÑASCO</h4>
+        <h4>GASTOS {{ nombreObra }}</h4>
+        <h3>{{ gastoGeneral | currency:'MXN' }}</h3>
+    </div>
+</div>
+
+<div class="finance-cards" *ngIf="obraFiltro === 0">
+    <div class="finance-card gasto-card" [class.abierta]="mostrarDetalle === 'general'"
+        (click)="toggleDetalle('general')">
+        <h4>GASTOS GENERAL OBRAS</h4>
         <h3>{{ gastoGeneral | currency:'MXN' }}</h3>
     </div>
 
@@ -28,14 +44,15 @@
 <div class="detalle-tabla" *ngIf="mostrarDetalle">
 
     <h3 style="margin-bottom:10px;">
-        {{ mostrarDetalle === 'general' ? 'DETALLE GENERAL OBRA PUERTO PEÑASCO' :
+        {{ obraFiltro !== 0 ? 'DETALLE ' + nombreObra :
+        mostrarDetalle === 'general' ? 'DETALLE GENERAL OBRAS' :
         mostrarDetalle === 'penasco' ? 'DETALLE PUERTO PEÑASCO' :
         'DETALLE HERMOSILLO' }}
     </h3>
 
     <div class="filtros-panel">
 
-        <div class="filtro-grupo" *ngIf="mostrarDetalle === 'general'">
+        <div class="filtro-grupo" *ngIf="mostrarDetalle === 'general' && obraFiltro === 0">
             <span class="filtro-label">ORIGEN</span>
             <div class="filtros-metodo-pago filtros-origen">
                 <button (click)="origenFiltro = 'todos'" [class.active]="origenFiltro === 'todos'">TODOS</button>

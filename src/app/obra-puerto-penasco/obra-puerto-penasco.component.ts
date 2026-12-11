@@ -49,6 +49,17 @@ export class ObraPuertoPenascoComponent implements OnInit {
   filtroMes: number = new Date().getMonth() + 1; // mes actual por defecto
   origenFiltro: 'todos' | 'penasco' | 'hermosillo' = 'todos';
 
+  // Obras (catálogo donde_aplica). 0 = todas.
+  obras = [
+    { value: 0, text: 'TODAS' },
+    { value: 1, text: 'PUERTO PEÑASCO' },
+    { value: 2, text: 'HERMOSILLO' },
+    { value: 3, text: 'EZCÁRCEGA, CAMPECHE' },
+    { value: 4, text: 'IMPERIAL DEL GOLFO' },
+    { value: 5, text: 'ZARAGOZA, S.L.P.' },
+  ];
+  obraFiltro: number = 0; // obra seleccionada; 0 = todas
+
   meses = [
     { value: 0, text: 'TODOS' },
     { value: 1, text: 'ENERO' },
@@ -70,10 +81,20 @@ export class ObraPuertoPenascoComponent implements OnInit {
     return this.meses.filter(m => m.value === 0 || m.value <= mesActual);
   }
 
+  // Movimientos de la obra seleccionada (todos si obraFiltro = 0)
+  get movimientosObra(): any[] {
+    if (this.obraFiltro === 0) return this.movimientos;
+    return this.movimientos.filter(m => Number(m.donde_aplica) === this.obraFiltro);
+  }
+
+  get nombreObra(): string {
+    return this.obras.find(o => o.value === this.obraFiltro)?.text ?? 'OBRAS';
+  }
+
   private get movimientosFiltradosPorPago(): any[] {
-  if (this.metodoPagoFiltro === 0) return this.movimientos;
-  return this.movimientos.filter(m => Number(m.metodo_pago_id) === this.metodoPagoFiltro);
-}
+    if (this.metodoPagoFiltro === 0) return this.movimientosObra;
+    return this.movimientosObra.filter(m => Number(m.metodo_pago_id) === this.metodoPagoFiltro);
+  }
 
   @HostListener('document:keydown.escape')
   onEscapePress() {
@@ -118,12 +139,21 @@ export class ObraPuertoPenascoComponent implements OnInit {
     this.cargarMovimientos();
   }
 
+  seleccionarObra(obraValue: number): void {
+    this.obraFiltro = obraValue;
+    this.origenFiltro = 'todos';
+    // El detalle de Peñasco/Hermosillo solo aplica viendo todas las obras
+    if (obraValue !== 0 && this.mostrarDetalle !== 'general') {
+      this.mostrarDetalle = null;
+    }
+  }
+
   cargarMovimientos(): void {
     this.finanzasService
       .getMovimientosPorCategoria(17, 2, this.filtroAnio, this.filtroMes)
       .subscribe({
         next: (data) => this.movimientos = data,
-        error: (err) => console.error('Error cargando movimientos de Puerto Peñasco:', err)
+        error: (err) => console.error('Error cargando movimientos de Obras:', err)
       });
   }
 
@@ -145,8 +175,7 @@ export class ObraPuertoPenascoComponent implements OnInit {
       'Concepto': m.concepto,
       'Monto': Number(m.importe_sin_iva || 0),
       'Método de Pago': this.nombreMetodoPago(m.metodo_pago_id),
-      'Ubicación': Number(m.donde_aplica) === 1 ? 'PUERTO PEÑASCO'
-        : Number(m.donde_aplica) === 2 ? 'HERMOSILLO' : ''
+      'Ubicación': this.nombreObraDe(m.donde_aplica)
     }));
 
     const ws = XLSX.utils.json_to_sheet(filas);
@@ -179,7 +208,9 @@ export class ObraPuertoPenascoComponent implements OnInit {
     XLSX.utils.book_append_sheet(wb, ws, 'Gastos');
 
     const mes = this.meses.find(x => x.value === this.filtroMes)?.text ?? '';
-    XLSX.writeFile(wb, `Gastos_Puerto_Penasco_${mes}_${this.filtroAnio}.xlsx`);
+    const obra = this.obraFiltro === 0 ? 'Obras'
+      : this.nombreObra.replace(/\./g, '').replace(/[^A-Za-z0-9ÁÉÍÓÚÑ]+/gi, '_');
+    XLSX.writeFile(wb, `Gastos_${obra}_${mes}_${this.filtroAnio}.xlsx`);
   }
 
   private formatearFecha(valor: string): string {
@@ -213,7 +244,7 @@ get gastoGeneral(): number {
   let lista = this.movimientosFiltradosPorPago;
 
   // Si estás en la tarjeta general y filtraste por origen, también se aplica
-  if (this.mostrarDetalle === 'general' && this.origenFiltro !== 'todos') {
+  if (this.mostrarDetalle === 'general' && this.obraFiltro === 0 && this.origenFiltro !== 'todos') {
     lista = lista.filter(m => this.esDeOrigen(m, this.origenFiltro));
   }
 
@@ -231,9 +262,9 @@ get gastoHermosillo(): number {
 }
 
   movimientosVisibles(): Movimiento[] {
-    let lista: Movimiento[] = this.movimientos;
+    let lista: Movimiento[] = this.movimientosObra;
 
-    if (this.mostrarDetalle === 'general' && this.origenFiltro !== 'todos') {
+    if (this.mostrarDetalle === 'general' && this.obraFiltro === 0 && this.origenFiltro !== 'todos') {
       lista = lista.filter((m: Movimiento) => this.esDeOrigen(m, this.origenFiltro));
     }
 
@@ -247,6 +278,12 @@ get gastoHermosillo(): number {
   esDeOrigen(m: Movimiento, origen: string): boolean {
     const donde = Number(m.donde_aplica);
     return origen === 'penasco' ? donde === 1 : donde === 2;
+  }
+
+  private nombreObraDe(donde: number | string | undefined): string {
+    const id = Number(donde);
+    if (!id) return '';
+    return this.obras.find(o => o.value === id)?.text ?? '';
   }
 
 
