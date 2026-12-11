@@ -28,37 +28,25 @@
         <h3>{{ gastoGeneral | currency:'MXN' }}</h3>
     </div>
 
-    <div class="finance-card gasto-card" [class.abierta]="mostrarDetalle === 'penasco'"
-        (click)="toggleDetalle('penasco')">
-        <h4>GASTOS PUERTO PEÑASCO</h4>
-        <h3>{{ gastoPenasco | currency:'MXN' }}</h3>
-    </div>
-
-    <div class="finance-card gasto-card" [class.abierta]="mostrarDetalle === 'hermosillo'"
-        (click)="toggleDetalle('hermosillo')">
-        <h4>GASTOS HERMOSILLO</h4>
-        <h3>{{ gastoHermosillo | currency:'MXN' }}</h3>
+    <div *ngFor="let t of tarjetasObras" class="finance-card gasto-card"
+        [class.abierta]="mostrarDetalle === t.value" (click)="toggleDetalle(t.value)">
+        <h4>GASTOS {{ t.text }}</h4>
+        <h3>{{ t.total | currency:'MXN' }}</h3>
     </div>
 </div>
 
 <div class="detalle-tabla" *ngIf="mostrarDetalle">
 
-    <h3 style="margin-bottom:10px;">
-        {{ obraFiltro !== 0 ? 'DETALLE ' + nombreObra :
-        mostrarDetalle === 'general' ? 'DETALLE GENERAL OBRAS' :
-        mostrarDetalle === 'penasco' ? 'DETALLE PUERTO PEÑASCO' :
-        'DETALLE HERMOSILLO' }}
-    </h3>
+    <h3 style="margin-bottom:10px;">{{ tituloDetalle }}</h3>
 
     <div class="filtros-panel">
 
         <div class="filtro-grupo" *ngIf="mostrarDetalle === 'general' && obraFiltro === 0">
             <span class="filtro-label">ORIGEN</span>
             <div class="filtros-metodo-pago filtros-origen">
-                <button (click)="origenFiltro = 'todos'" [class.active]="origenFiltro === 'todos'">TODOS</button>
-                <button (click)="origenFiltro = 'penasco'" [class.active]="origenFiltro === 'penasco'">PEÑASCO</button>
-                <button (click)="origenFiltro = 'hermosillo'"
-                    [class.active]="origenFiltro === 'hermosillo'">HERMOSILLO</button>
+                <button (click)="origenFiltro = 0" [class.active]="origenFiltro === 0">TODOS</button>
+                <button *ngFor="let t of tarjetasObras" (click)="origenFiltro = t.value"
+                    [class.active]="origenFiltro === t.value">{{ t.text }}</button>
             </div>
         </div>
 

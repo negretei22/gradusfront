@@ -32,7 +32,7 @@ export class ObraPuertoPenascoComponent implements OnInit {
 
 
   movimientos: any[] = [];
-  mostrarDetalle: 'general' | 'penasco' | 'hermosillo' | null = null;
+  mostrarDetalle: 'general' | number | null = null; // number = id de la obra cuyo detalle está abierto
   metodoPagoFiltro: number = 0;
   donde_aplica?: number | string;
 
@@ -47,7 +47,7 @@ export class ObraPuertoPenascoComponent implements OnInit {
 
   filtroAnio: number = new Date().getFullYear();
   filtroMes: number = new Date().getMonth() + 1; // mes actual por defecto
-  origenFiltro: 'todos' | 'penasco' | 'hermosillo' = 'todos';
+  origenFiltro: number = 0; // sub-filtro del detalle general; 0 = todos, si no el id de la obra
 
   // Obras del selector: solo las activas (activo=1) del catálogo donde_aplica.
   // 0 = todas. Se cargan en ngOnInit desde GET /finanzas/donde-aplica.
@@ -163,10 +163,11 @@ export class ObraPuertoPenascoComponent implements OnInit {
 
   seleccionarObra(obraValue: number): void {
     this.obraFiltro = obraValue;
-    this.origenFiltro = 'todos';
-    // El detalle de Peñasco/Hermosillo solo aplica viendo todas las obras
-    if (obraValue !== 0 && this.mostrarDetalle !== 'general') {
-      this.mostrarDetalle = null;
+    this.origenFiltro = 0;
+    if (typeof this.mostrarDetalle === 'number') {
+      // Si el detalle abierto era de esta misma obra, sigue abierto como general;
+      // si era de otra obra, se cierra.
+      this.mostrarDetalle = this.mostrarDetalle === obraValue ? 'general' : null;
     }
   }
 
@@ -179,10 +180,9 @@ export class ObraPuertoPenascoComponent implements OnInit {
       });
   }
 
-  toggleDetalle(tipo: 'general' | 'penasco' | 'hermosillo'): void {
+  toggleDetalle(tipo: 'general' | number): void {
     this.mostrarDetalle = this.mostrarDetalle === tipo ? null : tipo;
-    this.origenFiltro = 'todos'; // reinicia el sub-filtro
-
+    this.origenFiltro = 0; // reinicia el sub-filtro
   }
 
 
@@ -230,8 +230,10 @@ export class ObraPuertoPenascoComponent implements OnInit {
     XLSX.utils.book_append_sheet(wb, ws, 'Gastos');
 
     const mes = this.meses.find(x => x.value === this.filtroMes)?.text ?? '';
-    const obra = this.obraFiltro === 0 ? 'Obras'
-      : this.nombreObra.replace(/\./g, '').replace(/[^A-Za-z0-9ÁÉÍÓÚÑ]+/gi, '_');
+    const idObraExcel = this.obraFiltro !== 0 ? this.obraFiltro
+      : (typeof this.mostrarDetalle === 'number' ? this.mostrarDetalle : 0);
+    const obra = idObraExcel === 0 ? 'Obras'
+      : (this.nombreObraDe(idObraExcel) || 'Obras').replace(/\./g, '').replace(/[^A-Za-z0-9ÁÉÍÓÚÑ]+/gi, '_');
     XLSX.writeFile(wb, `Gastos_${obra}_${mes}_${this.filtroAnio}.xlsx`);
   }
 
@@ -254,40 +256,47 @@ export class ObraPuertoPenascoComponent implements OnInit {
     }
   }
 
-  get movimientosPenasco(): any[] {
-  return this.movimientosFiltradosPorPago.filter(m => Number(m.donde_aplica) === 1);
-}
-
-get movimientosHermosillo(): any[] {
-  return this.movimientosFiltradosPorPago.filter(m => Number(m.donde_aplica) === 2);
-}
-
-get gastoGeneral(): number {
-  let lista = this.movimientosFiltradosPorPago;
-
-  // Si estás en la tarjeta general y filtraste por origen, también se aplica
-  if (this.mostrarDetalle === 'general' && this.obraFiltro === 0 && this.origenFiltro !== 'todos') {
-    lista = lista.filter(m => this.esDeOrigen(m, this.origenFiltro));
+  // Tarjetas dinámicas (vista TODAS): una por obra activa que tenga gastos
+  // en el mes elegido. Hermosillo no sale porque está inactiva.
+  get tarjetasObras(): { value: number; text: string; total: number }[] {
+    return this.obras
+      .filter(o => o.value !== 0)
+      .map(o => ({
+        value: o.value,
+        text: o.text,
+        total: this.movimientosFiltradosPorPago
+          .filter(m => Number(m.donde_aplica) === o.value)
+          .reduce((sum, m) => sum + Number(m.importe_sin_iva || 0), 0),
+      }))
+      .filter(t => t.total > 0);
   }
 
-  return lista.reduce((sum, m) => sum + Number(m.importe_sin_iva || 0), 0);
-}
+  get tituloDetalle(): string {
+    if (this.obraFiltro !== 0) return 'DETALLE ' + this.nombreObra;
+    if (this.mostrarDetalle === 'general') return 'DETALLE GENERAL OBRAS';
+    if (typeof this.mostrarDetalle === 'number') return 'DETALLE ' + this.nombreObraDe(this.mostrarDetalle);
+    return '';
+  }
 
-get gastoPenasco(): number {
-  return this.movimientosPenasco
-    .reduce((sum, m) => sum + Number(m.importe_sin_iva || 0), 0);
-}
+  get gastoGeneral(): number {
+    let lista = this.movimientosFiltradosPorPago;
 
-get gastoHermosillo(): number {
-  return this.movimientosHermosillo
-    .reduce((sum, m) => sum + Number(m.importe_sin_iva || 0), 0);
-}
+    // Si estás en la tarjeta general y filtraste por origen, también se aplica
+    if (this.mostrarDetalle === 'general' && this.obraFiltro === 0 && this.origenFiltro !== 0) {
+      lista = lista.filter(m => Number(m.donde_aplica) === this.origenFiltro);
+    }
+
+    return lista.reduce((sum, m) => sum + Number(m.importe_sin_iva || 0), 0);
+  }
 
   movimientosVisibles(): Movimiento[] {
     let lista: Movimiento[] = this.movimientosObra;
 
-    if (this.mostrarDetalle === 'general' && this.obraFiltro === 0 && this.origenFiltro !== 'todos') {
-      lista = lista.filter((m: Movimiento) => this.esDeOrigen(m, this.origenFiltro));
+    if (typeof this.mostrarDetalle === 'number') {
+      // Detalle de una obra (desde su tarjeta en la vista TODAS)
+      lista = lista.filter((m: Movimiento) => Number(m.donde_aplica) === this.mostrarDetalle);
+    } else if (this.mostrarDetalle === 'general' && this.obraFiltro === 0 && this.origenFiltro !== 0) {
+      lista = lista.filter((m: Movimiento) => Number(m.donde_aplica) === this.origenFiltro);
     }
 
     if (this.metodoPagoFiltro !== 0) {
@@ -295,11 +304,6 @@ get gastoHermosillo(): number {
     }
 
     return lista;
-  }
-
-  esDeOrigen(m: Movimiento, origen: string): boolean {
-    const donde = Number(m.donde_aplica);
-    return origen === 'penasco' ? donde === 1 : donde === 2;
   }
 
   private nombreObraDe(donde: number | string | undefined): string {
