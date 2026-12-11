@@ -49,16 +49,22 @@ export class ObraPuertoPenascoComponent implements OnInit {
   filtroMes: number = new Date().getMonth() + 1; // mes actual por defecto
   origenFiltro: 'todos' | 'penasco' | 'hermosillo' = 'todos';
 
-  // Obras (catálogo donde_aplica). 0 = todas.
-  obras = [
+  // Obras del selector: solo las activas (activo=1) del catálogo donde_aplica.
+  // 0 = todas. Se cargan en ngOnInit desde GET /finanzas/donde-aplica.
+  obras: { value: number; text: string }[] = [
     { value: 0, text: 'TODAS' },
-    { value: 1, text: 'PUERTO PEÑASCO' },
-    { value: 2, text: 'HERMOSILLO' },
-    { value: 3, text: 'EZCÁRCEGA, CAMPECHE' },
-    { value: 4, text: 'IMPERIAL DEL GOLFO' },
-    { value: 5, text: 'ZARAGOZA, S.L.P.' },
   ];
   obraFiltro: number = 0; // obra seleccionada; 0 = todas
+
+  // Nombres de todas las obras (incluidas inactivas) para etiquetar
+  // movimientos viejos en el Excel.
+  private nombresObra: { [id: number]: string } = {
+    1: 'PUERTO PEÑASCO',
+    2: 'HERMOSILLO',
+    3: 'EZCÁRCEGA, CAMPECHE',
+    4: 'IMPERIAL DEL GOLFO',
+    5: 'ZARAGOZA, S.L.P.',
+  };
 
   meses = [
     { value: 0, text: 'TODOS' },
@@ -88,7 +94,9 @@ export class ObraPuertoPenascoComponent implements OnInit {
   }
 
   get nombreObra(): string {
-    return this.obras.find(o => o.value === this.obraFiltro)?.text ?? 'OBRAS';
+    return this.obras.find(o => o.value === this.obraFiltro)?.text
+      ?? this.nombresObra[this.obraFiltro]
+      ?? 'OBRAS';
   }
 
   private get movimientosFiltradosPorPago(): any[] {
@@ -121,6 +129,7 @@ export class ObraPuertoPenascoComponent implements OnInit {
   ) { }
 
   ngOnInit(): void {
+    this.cargarObras();
     this.cargarMovimientos();
     this.authService.getPermisos('finanzas').subscribe({
       next: (permisos) => {
@@ -132,6 +141,19 @@ export class ObraPuertoPenascoComponent implements OnInit {
       }
     });
 
+  }
+
+  cargarObras(): void {
+    this.finanzasService.getDondeAplica().subscribe({
+      next: (data) => {
+        const activas = (data || []).map((o: any) => ({
+          value: Number(o.id_donde_aplica),
+          text: o.nombre,
+        }));
+        this.obras = [{ value: 0, text: 'TODAS' }, ...activas];
+      },
+      error: (err) => console.error('Error cargando obras:', err)
+    });
   }
 
   seleccionarMes(mesValue: number): void {
@@ -283,7 +305,7 @@ get gastoHermosillo(): number {
   private nombreObraDe(donde: number | string | undefined): string {
     const id = Number(donde);
     if (!id) return '';
-    return this.obras.find(o => o.value === id)?.text ?? '';
+    return this.nombresObra[id] ?? '';
   }
 
 
