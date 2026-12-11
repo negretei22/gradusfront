@@ -101,6 +101,42 @@ p {
   color: white;
 }
 
+.obras-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #6b7280;
+  margin-bottom: 6px;
+}
+
+.obras-cards {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 15px;
+  flex-wrap: wrap;
+}
+
+.obra-card {
+  padding: 10px 16px;
+  background: #eef2f0;
+  border: 1px solid #dfe7e2;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  transition: .2s;
+}
+
+.obra-card:hover {
+  background: #e0e8e3;
+}
+
+.obra-card.activo {
+  background: var(--gradus-green);
+  border-color: var(--gradus-green);
+  color: white;
+}
+
 .gasto-card {
   cursor: pointer;
   transition: box-shadow 0.2s, transform 0.15s;
