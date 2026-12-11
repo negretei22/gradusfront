@@ -1,6 +1,8 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule, formatDate } from '@angular/common';
 import { FinanzasService } from '../services/finanzas.service';
+import { CajaChicaService } from '../services/caja-chica.service';
+import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../core/services/auth.service';
 import { Router } from '@angular/router';
 import { HostListener } from '@angular/core';
@@ -129,6 +131,7 @@ export class ObraPuertoPenascoComponent implements OnInit {
 
 
   constructor(private finanzasService: FinanzasService,
+    private cajaChicaService: CajaChicaService,
     private authService: AuthService,
     private router: Router
 
@@ -192,8 +195,11 @@ export class ObraPuertoPenascoComponent implements OnInit {
   }
 
 
-  exportarExcel(): void {
+  async exportarExcel(): Promise<void> {
     const datos = this.movimientosVisibles();
+    const idObraExcel = this.obraFiltro !== 0 ? this.obraFiltro
+      : (typeof this.mostrarDetalle === 'number' ? this.mostrarDetalle : 0);
+    const mes = this.meses.find(x => x.value === this.filtroMes)?.text ?? '';
 
     const encabezados = [
       'No.', 'Orden', 'Pagado a', 'Concepto', 'Obra',
@@ -217,6 +223,38 @@ export class ObraPuertoPenascoComponent implements OnInit {
       'Estatus para GRADUS': '',
       'Fecha de reembolso a GRADUS': ''
     }));
+
+    // Si el reporte es de Puerto Peñasco, se agregan los gastos de la
+    // caja chica (pestaña Fondo Puerto Peñasco del Drive) del mismo mes.
+    if (idObraExcel === 1) {
+      try {
+        const caja = await firstValueFrom(
+          this.cajaChicaService.getMovimientos(this.filtroAnio, this.filtroMes)
+        );
+        (caja || [])
+          .filter((c: any) => Number(c.gasto) > 0)
+          .forEach((c: any) => {
+            filas.push({
+              'No.': filas.length + 1,
+              'Orden': '',
+              'Pagado a': 'CAJA CHICA',
+              'Concepto': c.concepto || '',
+              'Obra': 'PUERTO PEÑASCO',
+              'Monto total Orden de Compra': Number(c.gasto || 0),
+              'Monto pagado por GRADUS': Number(c.gasto || 0),
+              'Restante': 0,
+              'Fecha de pago': this.formatearFechaISO(c.fecha),
+              'Forma de pago': (c.forma_pago || '').toUpperCase(),
+              'Folio Fiscal': '',
+              'Estatus para GRADUS': (c.reembolsado || '').trim().toLowerCase() === 'si' ? 'REEMBOLSADO' : '',
+              'Fecha de reembolso a GRADUS': this.formatearFechaISO(c.fecha_reembolso),
+            });
+          });
+      } catch (err) {
+        console.error('Error leyendo caja chica para el Excel:', err);
+        alert('No se pudo leer la caja chica de Puerto Peñasco; el Excel sale sin esos renglones.');
+      }
+    }
 
     const ws = XLSX.utils.json_to_sheet(filas, { header: encabezados });
 
@@ -252,12 +290,16 @@ export class ObraPuertoPenascoComponent implements OnInit {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Gastos');
 
-    const mes = this.meses.find(x => x.value === this.filtroMes)?.text ?? '';
-    const idObraExcel = this.obraFiltro !== 0 ? this.obraFiltro
-      : (typeof this.mostrarDetalle === 'number' ? this.mostrarDetalle : 0);
     const obra = idObraExcel === 0 ? 'Obras'
       : (this.nombreObraDe(idObraExcel) || 'Obras').replace(/\./g, '').replace(/[^A-Za-z0-9ÁÉÍÓÚÑ]+/gi, '_');
     XLSX.writeFile(wb, `Gastos_${obra}_${mes}_${this.filtroAnio}.xlsx`);
+  }
+
+  // 'yyyy-MM-dd' -> 'dd/MM/yyyy' sin pasar por Date (evita corrimiento de día)
+  private formatearFechaISO(valor: string): string {
+    if (!valor) return '';
+    const [y, m, d] = valor.split('-');
+    return d && m && y ? `${d}/${m}/${y}` : valor;
   }
 
   private formatearFecha(valor: string): string {
