@@ -47,7 +47,7 @@
   background: var(--gradus-green);
   color: white;
   padding: 12px;
-  text-align: left;
+  text-align: center;
   font-weight: 500;
 }
 
@@ -55,6 +55,7 @@
   padding: 10px;
   border-bottom: 1px solid var(--gradus-border);
   color: #333;
+  text-align: center;
 }
 
 .gradus-table tr:hover {
@@ -808,7 +809,7 @@ select {
 .acciones-wrap {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   flex-wrap: nowrap;
   gap: 0;
 }

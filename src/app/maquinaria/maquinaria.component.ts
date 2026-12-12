@@ -79,7 +79,6 @@ export class MaquinariaComponent {
   id_tipo_de_adquisicion = 0;
   numero_activo = '';
   numero_serie = '';
-  descripcion = '';
   nombre = '';
   anio = '';
   id_marca = 0;
@@ -105,6 +104,7 @@ export class MaquinariaComponent {
 
   plazo = 0;
   pago_mensual = 0;
+  fecha_inicio_pago = '';
 
   id_arrendador = 0;
   monto_renta_mensual = 0;
@@ -128,6 +128,11 @@ export class MaquinariaComponent {
 
   openModal() {
     this.showModal = true;
+    // Número de activo consecutivo: el que sigue del más alto capturado
+    const numeros = this.maquinaria
+      .map((c: any) => Number(c.numero_activo))
+      .filter((n: number) => Number.isFinite(n) && n > 0);
+    this.numero_activo = String((numeros.length ? Math.max(...numeros) : 0) + 1);
     this.loadMarcas();
     this.loadTiposMaquinaria();
 
@@ -437,12 +442,15 @@ onClickFueraMenuPago() {
   }
 
   filtrarMaquinaria() {
-    this.maquinariaFiltrada = this.maquinaria.filter((c: any) => {
-      if (this.filtroSeguro === 'con' && !this.tienePoliza(c)) return false;
-      if (this.filtroSeguro === 'sin' && this.tienePoliza(c)) return false;
-      if (this.filtroAdquisicion !== 'todos' && String(c.id_tipo_de_adquisicion) !== this.filtroAdquisicion) return false;
-      return true;
-    });
+    this.maquinariaFiltrada = this.maquinaria
+      .filter((c: any) => {
+        if (this.filtroSeguro === 'con' && !this.tienePoliza(c)) return false;
+        if (this.filtroSeguro === 'sin' && this.tienePoliza(c)) return false;
+        if (this.filtroAdquisicion !== 'todos' && String(c.id_tipo_de_adquisicion) !== this.filtroAdquisicion) return false;
+        return true;
+      })
+      // Ordenados por número de activo (consecutivo)
+      .sort((a: any, b: any) => (Number(a.numero_activo) || 0) - (Number(b.numero_activo) || 0));
   }
 
   limpiarFiltros() {
@@ -500,7 +508,6 @@ onClickFueraMenuPago() {
     this.archivoPoliza = null;
     this.numero_activo = '';
     this.numero_serie = '';
-    this.descripcion = '';
     this.nombre = '';
     this.tipo_maquinaria_id = 0;
     this.placas = '';
@@ -515,6 +522,7 @@ onClickFueraMenuPago() {
     this.importe_con_iva = '';
     this.importe_sin_iva = '';
     this.fecha_de_adquisicion = '';
+    this.fecha_inicio_pago = '';
 
     this.plazo = 0;
     this.pago_mensual = 0;
@@ -550,7 +558,6 @@ onClickFueraMenuPago() {
     console.log('TIPO ADQ:', this.id_tipo_de_adquisicion, typeof this.id_tipo_de_adquisicion);
     this.numero_activo = c.numero_activo;
     this.numero_serie = c.numero_serie;
-    this.descripcion = c.descripcion;
     this.nombre = c.nombre ?? '';
     this.tipo_maquinaria_id = c.tipo_maquinaria_id ?? 0;
     this.placas = c.placas ?? '';
@@ -570,6 +577,9 @@ onClickFueraMenuPago() {
 
     this.plazo = c.plazo;
     this.pago_mensual = c.pago_mensual;
+    this.fecha_inicio_pago = c.fecha_inicio_pago
+      ? c.fecha_inicio_pago.toString().split('T')[0]
+      : '';
     this.id_arrendador = c.id_arrendador;
     this.monto_renta_mensual = c.monto_renta_mensual;
 
@@ -1244,7 +1254,9 @@ onClickFueraMenuPago() {
     formData.append('id_tipo_de_adquisicion', this.id_tipo_de_adquisicion.toString());
     formData.append('numero_activo', this.numero_activo);
     formData.append('numero_serie', this.numero_serie.toUpperCase());
-    formData.append('descripcion', this.descripcion.toUpperCase());
+    // La descripción se quitó (su texto vive en especificación); la columna
+    // es NOT NULL, así que al crear se manda vacía y al editar no se toca.
+    if (!this.editando) formData.append('descripcion', '');
     formData.append('nombre', (this.nombre || '').trim().toUpperCase());
     formData.append('tipo_maquinaria_id', this.tipo_maquinaria_id > 0 ? this.tipo_maquinaria_id.toString() : '');
     formData.append('placas', (this.placas || '').trim().toUpperCase());
@@ -1278,6 +1290,7 @@ onClickFueraMenuPago() {
         formData.append('fecha_de_adquisicion', this.fecha_de_adquisicion);
         formData.append('plazo', this.plazo.toString());
         formData.append('pago_mensual', this.pago_mensual.toString());
+        formData.append('fecha_inicio_pago', this.fecha_inicio_pago || '');
         break;
       case 3:
         formData.append('id_arrendador', this.id_arrendador.toString());
@@ -1330,6 +1343,7 @@ onClickFueraMenuPago() {
     this.importe_con_iva = '';
     this.importe_sin_iva = '';
     this.fecha_de_adquisicion = '';
+    this.fecha_inicio_pago = '';
     this.plazo = 0;
     this.pago_mensual = 0;
     this.id_arrendador = 0;
