@@ -20,6 +20,16 @@ export class CajaChicaService {
     return this.http.get<any[]>(url);
   }
 
+  // Renglones de la pestaña 2026 donde la columna OBRA dice el valor
+  // (ej. 'Sonora' = Puerto Peñasco, 'Imperial del Golfo' = Imperial).
+  // Cada renglón trae tiene_movimiento si ya está capturado en Finanzas.
+  getPorAplicadoA(valor: string, anio?: number, mes?: number): Observable<any[]> {
+    let url = `${API_URL}/aplicado-a?valor=${encodeURIComponent(valor)}`;
+    if (anio) url += `&anio=${anio}`;
+    if (mes) url += `&mes=${mes}`;
+    return this.http.get<any[]>(url);
+  }
+
   getMovimientoById(id: number): Observable<any> {
     return this.http.get<any>(`${API_URL}/movimiento/${id}`);
   }

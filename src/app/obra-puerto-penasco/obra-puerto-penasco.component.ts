@@ -180,13 +180,47 @@ export class ObraPuertoPenascoComponent implements OnInit {
     }
   }
 
-  cargarMovimientos(): void {
-    this.finanzasService
-      .getMovimientosPorCategoria(17, 2, this.filtroAnio, this.filtroMes)
-      .subscribe({
-        next: (data) => this.movimientos = data,
-        error: (err) => console.error('Error cargando movimientos de Obras:', err)
-      });
+  async cargarMovimientos(): Promise<void> {
+    try {
+      const [movimientos, cajaSonora, cajaImperial] = await Promise.all([
+        firstValueFrom(
+          this.finanzasService.getMovimientosPorCategoria(17, 2, this.filtroAnio, this.filtroMes)
+        ),
+        // Caja chica (pestaña 2026 del Drive, columna OBRA): 'Sonora' es
+        // Puerto Peñasco e 'Imperial del Golfo' es Imperial. Entran como
+        // movimientos más, así cuentan en tarjetas, detalle y Excel.
+        this.cajaChicaComoMovimientos('Sonora', 1),
+        this.cajaChicaComoMovimientos('Imperial del Golfo', 4),
+      ]);
+      this.movimientos = [...(movimientos || []), ...cajaSonora, ...cajaImperial];
+    } catch (err) {
+      console.error('Error cargando movimientos de Obras:', err);
+    }
+  }
+
+  // Gastos de caja chica de una obra, solo los que no estén ya en Finanzas
+  private async cajaChicaComoMovimientos(valorObra: string, dondeAplica: number): Promise<any[]> {
+    try {
+      const caja = await firstValueFrom(
+        this.cajaChicaService.getPorAplicadoA(valorObra, this.filtroAnio, this.filtroMes)
+      );
+      return (caja || [])
+        .filter((c: any) => Number(c.gasto) > 0 && !c.tiene_movimiento)
+        .map((c: any) => ({
+          id: -(dondeAplica * 100000 + Number(c.id)),
+          fecha_pago: `${c.fecha}T12:00:00`,
+          fecha_factura: `${c.fecha}T12:00:00`,
+          razon_social: 'CAJA CHICA',
+          concepto: c.concepto || '',
+          importe_sin_iva: Number(c.gasto || 0),
+          metodo_pago_id: 0,
+          donde_aplica: dondeAplica,
+          folio_fiscal: '',
+        }));
+    } catch (err) {
+      console.error(`Error leyendo caja chica (${valorObra}):`, err);
+      return [];
+    }
   }
 
   toggleDetalle(tipo: 'general' | number): void {
@@ -195,7 +229,7 @@ export class ObraPuertoPenascoComponent implements OnInit {
   }
 
 
-  async exportarExcel(): Promise<void> {
+  exportarExcel(): void {
     const datos = this.movimientosVisibles();
     const idObraExcel = this.obraFiltro !== 0 ? this.obraFiltro
       : (typeof this.mostrarDetalle === 'number' ? this.mostrarDetalle : 0);
@@ -223,38 +257,6 @@ export class ObraPuertoPenascoComponent implements OnInit {
       'Estatus para GRADUS': '',
       'Fecha de reembolso a GRADUS': ''
     }));
-
-    // Si el reporte es de Puerto Peñasco, se agregan los gastos de la
-    // caja chica (pestaña Fondo Puerto Peñasco del Drive) del mismo mes.
-    if (idObraExcel === 1) {
-      try {
-        const caja = await firstValueFrom(
-          this.cajaChicaService.getMovimientos(this.filtroAnio, this.filtroMes)
-        );
-        (caja || [])
-          .filter((c: any) => Number(c.gasto) > 0)
-          .forEach((c: any) => {
-            filas.push({
-              'No.': filas.length + 1,
-              'Orden': '',
-              'Pagado a': 'CAJA CHICA',
-              'Concepto': c.concepto || '',
-              'Obra': 'PUERTO PEÑASCO',
-              'Monto total Orden de Compra': Number(c.gasto || 0),
-              'Monto pagado por GRADUS': Number(c.gasto || 0),
-              'Restante': 0,
-              'Fecha de pago': this.formatearFechaISO(c.fecha),
-              'Forma de pago': (c.forma_pago || '').toUpperCase(),
-              'Folio Fiscal': '',
-              'Estatus para GRADUS': (c.reembolsado || '').trim().toLowerCase() === 'si' ? 'REEMBOLSADO' : '',
-              'Fecha de reembolso a GRADUS': this.formatearFechaISO(c.fecha_reembolso),
-            });
-          });
-      } catch (err) {
-        console.error('Error leyendo caja chica para el Excel:', err);
-        alert('No se pudo leer la caja chica de Puerto Peñasco; el Excel sale sin esos renglones.');
-      }
-    }
 
     const ws = XLSX.utils.json_to_sheet(filas, { header: encabezados });
 
@@ -293,13 +295,6 @@ export class ObraPuertoPenascoComponent implements OnInit {
     const obra = idObraExcel === 0 ? 'Obras'
       : (this.nombreObraDe(idObraExcel) || 'Obras').replace(/\./g, '').replace(/[^A-Za-z0-9ÁÉÍÓÚÑ]+/gi, '_');
     XLSX.writeFile(wb, `Gastos_${obra}_${mes}_${this.filtroAnio}.xlsx`);
-  }
-
-  // 'yyyy-MM-dd' -> 'dd/MM/yyyy' sin pasar por Date (evita corrimiento de día)
-  private formatearFechaISO(valor: string): string {
-    if (!valor) return '';
-    const [y, m, d] = valor.split('-');
-    return d && m && y ? `${d}/${m}/${y}` : valor;
   }
 
   private formatearFecha(valor: string): string {
