@@ -192,10 +192,17 @@ export class ObraPuertoPenascoComponent implements OnInit {
         this.cajaChicaComoMovimientos('Sonora', 1),
         this.cajaChicaComoMovimientos('Imperial del Golfo', 4),
       ]);
-      this.movimientos = [...(movimientos || []), ...cajaSonora, ...cajaImperial];
+      // Todo ordenado por fecha de pago (los de caja chica se intercalan)
+      this.movimientos = [...(movimientos || []), ...cajaSonora, ...cajaImperial]
+        .sort((a, b) => this.fechaPagoMs(a) - this.fechaPagoMs(b));
     } catch (err) {
       console.error('Error cargando movimientos de Obras:', err);
     }
+  }
+
+  private fechaPagoMs(m: any): number {
+    const t = new Date(m.fecha_pago).getTime();
+    return isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
   }
 
   // Gastos de caja chica de una obra, solo los que no estén ya en Finanzas
