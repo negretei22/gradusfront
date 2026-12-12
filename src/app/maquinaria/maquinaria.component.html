@@ -38,11 +38,14 @@
             <tr>
                 <th
                     style="padding: 10px; border-bottom: 2px solid #ddd; position: sticky; top: 0; width: 100px;text-transform: uppercase;">
-                    TIPO DE MAQUINARIA
+                    NÚMERO DE ACTIVO
                 </th>
                 <th
                     style="padding: 10px; border-bottom: 2px solid #ddd; position: sticky; top: 0; width: 100px;text-transform: uppercase;">
                     NOMBRE</th>
+                <th
+                    style="padding: 10px; border-bottom: 2px solid #ddd; position: sticky; top: 0; width: 100px;text-transform: uppercase;">
+                    TIPO</th>
                 <th
                     style="padding: 10px; border-bottom: 2px solid #ddd; position: sticky; top: 0; width: 100px;text-transform: uppercase;">
                     MARCA</th>
@@ -63,8 +66,9 @@
 
         <tbody>
             <tr *ngFor="let c of maquinariaFiltrada">
-                <td>{{ c.tipo_maquinaria || '-' }}</td>
+                <td>{{ c.numero_activo }}</td>
                 <td>{{ c.nombre }}</td>
+                <td>{{ c.tipo_maquinaria || '-' }}</td>
                 <td>{{ c.b_marca }}</td>
                 <td>{{ c.m_modelo }}</td>
                 <td>{{ c.anio }}</td>
@@ -168,6 +172,11 @@
         <!-- DATOS FIJOS -->
         <div class="form-row">
             <div class="form-group">
+                <label>Número de activo</label>
+                <input type="text" [(ngModel)]="numero_activo">
+            </div>
+
+            <div class="form-group">
                 <label>Tipo de adquisición</label>
                 <select [(ngModel)]="id_tipo_de_adquisicion" (change)="onTipoAdquisicionChange()">
                     <option value="0">Seleccionar</option>
@@ -175,30 +184,6 @@
                     <option value="2">Leasing</option>
 
                 </select>
-            </div>
-
-            <div class="form-group">
-                <label>Número de activo</label>
-                <input type="text" [(ngModel)]="numero_activo">
-            </div>
-        </div>
-
-        <div class="form-row">
-            <div class="form-group">
-                <label>Número de serie</label>
-                <input type="text" [(ngModel)]="numero_serie" style="text-transform: uppercase;">
-            </div>
-
-            <div class="form-group">
-                <label>Año</label>
-                <input type="number" [(ngModel)]="anio">
-            </div>
-        </div>
-
-        <div class="form-row">
-            <div class="form-group full-width">
-                <label>Descripción</label>
-                <textarea [(ngModel)]="descripcion" style="text-transform: uppercase;"></textarea>
             </div>
         </div>
 
@@ -210,8 +195,16 @@
             </div>
         </div>
 
-        <!-- MARCA -->
         <div class="form-row">
+            <div class="form-group">
+                <label>Tipo</label>
+                <select [(ngModel)]="tipo_maquinaria_id">
+                    <option value="0">Seleccionar tipo</option>
+                    <option *ngFor="let t of tiposMaquinaria" [value]="t.id_tipo_maquinaria">{{ t.nombre }}</option>
+                </select>
+            </div>
+
+            <!-- MARCA -->
             <div class="form-group">
                 <label>Marca</label>
                 <select [(ngModel)]="id_marca" (change)="loadModelos()">
@@ -219,7 +212,9 @@
                     <option *ngFor="let m of marcas" [value]="m.id_marca">{{ m.marca }}</option>
                 </select>
             </div>
+        </div>
 
+        <div class="form-row">
             <!-- MODELO DEPENDIENTE -->
             <div class="form-group">
                 <label>Modelo</label>
@@ -228,27 +223,20 @@
                     <option *ngFor="let mo of modelos" [value]="mo.id_modelo">{{ mo.modelo }}</option>
                 </select>
             </div>
-        </div>
-
-        <!-- TIPO DE MAQUINARIA / PLACAS -->
-        <div class="form-row">
-            <div class="form-group">
-                <label>Tipo de maquinaria</label>
-                <select [(ngModel)]="tipo_maquinaria_id">
-                    <option value="0">Seleccionar tipo</option>
-                    <option *ngFor="let t of tiposMaquinaria" [value]="t.id_tipo_maquinaria">{{ t.nombre }}</option>
-                </select>
-            </div>
 
             <div class="form-group">
-                <label>Placas</label>
-                <input type="text" [(ngModel)]="placas" style="text-transform: uppercase;"
-                    placeholder="Ej. ABC-123">
+                <label>Número de serie</label>
+                <input type="text" [(ngModel)]="numero_serie" style="text-transform: uppercase;">
             </div>
         </div>
 
         <div class="form-row">
-            <div class="form-group full-width">
+            <div class="form-group">
+                <label>Año</label>
+                <input type="number" [(ngModel)]="anio">
+            </div>
+
+            <div class="form-group">
                 <label>Especificación</label>
                 <input type="text" [(ngModel)]="especificacion" style="text-transform: uppercase;"
                     placeholder="Ej. 25,000 litros, 3000 toneladas">
@@ -256,9 +244,10 @@
         </div>
 
         <div class="form-row">
-            <div class="form-group full-width">
-                <label>Ubicación</label>
-                <input type="text" [(ngModel)]="ubicacion" placeholder="Ej. Zaragoza, S.L.P.">
+            <div class="form-group">
+                <label>Placas</label>
+                <input type="text" [(ngModel)]="placas" style="text-transform: uppercase;"
+                    placeholder="Ej. ABC-123">
             </div>
         </div>
 
@@ -318,9 +307,16 @@
                         </div>
                     </div>
 
-                    <div class="form-group">
-                        <label>Fecha de adquisición</label>
-                        <input type="date" [(ngModel)]="fecha_de_adquisicion">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Fecha de adquisición</label>
+                            <input type="date" [(ngModel)]="fecha_de_adquisicion">
+                        </div>
+
+                        <div class="form-group">
+                            <label>Fecha de inicio de pago</label>
+                            <input type="date" [(ngModel)]="fecha_inicio_pago">
+                        </div>
                     </div>
                 </div>
 
@@ -426,6 +422,13 @@
             </div>
         </div>
 
+        <div class="form-row">
+            <div class="form-group full-width">
+                <label>Ubicación</label>
+                <input type="text" [(ngModel)]="ubicacion" placeholder="Ej. Zaragoza, S.L.P.">
+            </div>
+        </div>
+
         <!-- BOTONES -->
         <div class="modal-actions">
             <button class="btn-cancel" (click)="closeModal()">Cancelar</button>
@@ -440,7 +443,7 @@
     <div class="modal-card" (click)="$event.stopPropagation()">
         <h3>🛡️ Póliza de seguro</h3>
         <p class="poliza-activo" *ngIf="activoPoliza">
-            {{ activoPoliza.numero_serie }} · {{ activoPoliza.descripcion }}
+            {{ activoPoliza.numero_serie }} · {{ activoPoliza.especificacion || activoPoliza.nombre }}
         </p>
 
         <div class="form-row">
@@ -508,7 +511,7 @@
 
         <h3>Pagos · {{ activoPagos?.tipo_adquisicion }} · #{{ activoPagos?.numero_activo }}</h3>
         <div class="pagos-info">
-            <div class="pagos-info-titulo">{{ activoPagos?.descripcion }}</div>
+            <div class="pagos-info-titulo">{{ activoPagos?.nombre || activoPagos?.especificacion }}</div>
             <div class="pagos-info-chips">
                 <span class="pagos-chip" *ngIf="activoPagos?.numero_de_contrato">
                     📄 Contrato <strong>{{ activoPagos?.numero_de_contrato }}</strong>
@@ -714,7 +717,7 @@
         <div class="form-row">
             <div class="form-group full-width">
                 <label>Activo</label>
-                <input type="text" [value]="(activoServicios?.numero_serie || '') + ' — ' + (activoServicios?.descripcion || activoServicios?.nombre || '')" disabled />
+                <input type="text" [value]="(activoServicios?.numero_serie || '') + ' — ' + (activoServicios?.especificacion || activoServicios?.nombre || '')" disabled />
             </div>
         </div>
 
