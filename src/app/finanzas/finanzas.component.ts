@@ -1468,9 +1468,11 @@ export class FinanzasComponent implements OnInit {
           };
         });
       } else if (m.tipo === 'seccion') {
-        const cell = celda(r, 0);
-        if (cell) {
-          cell.s = {
+        // El color del título se arrastra hasta la columna N.
+        for (let c = 0; c <= 13; c++) {
+          const ref = XLSX.utils.encode_cell({ r, c });
+          if (!worksheet[ref]) worksheet[ref] = { t: 's', v: '' };
+          worksheet[ref].s = {
             font: { name: 'Calibri', sz: 14, bold: true },
             fill: { patternType: 'solid', fgColor: { rgb: m.color } },
             alignment: { horizontal: 'left', vertical: 'center' }
