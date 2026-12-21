@@ -1468,8 +1468,11 @@ export class FinanzasComponent implements OnInit {
           };
         });
       } else if (m.tipo === 'seccion') {
-        // El color del título se arrastra hasta la columna N.
-        for (let c = 0; c <= 13; c++) {
+        // El color del título se arrastra hasta la columna P, con las
+        // celdas A:P combinadas y el texto alineado a la izquierda.
+        worksheet['!merges'] = worksheet['!merges'] || [];
+        worksheet['!merges'].push({ s: { r, c: 0 }, e: { r, c: 15 } });
+        for (let c = 0; c <= 15; c++) {
           const ref = XLSX.utils.encode_cell({ r, c });
           if (!worksheet[ref]) worksheet[ref] = { t: 's', v: '' };
           worksheet[ref].s = {
