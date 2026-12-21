@@ -528,15 +528,24 @@ export class FinanzasComponent implements OnInit {
   }
 
   // ===== FILTRO COMBINADO PARA LA TABLA (tab + método de pago) =====
+  // metodoPagoFiltro = -1 es el botón "SIN COMPROBANTE FISCAL": trae los
+  // movimientos capturados con "Sin factura" (fecha_factura centinela).
+  private esSinFactura(m: any): boolean {
+    const f = String(m.fecha_factura || '').split('T')[0];
+    return !f || f === '0000-00-00' || f === '1899-11-30' || f === '1900-01-01';
+  }
+
   movimientosVisibles(): any[] {
     const base = this.tab === 'todos' ? this.movimientosFiltrados : this.movimientosFiltradosTabs();
     return this.metodoPagoFiltro === 0
       ? base
-      : base.filter(m => m.metodo_pago_id == this.metodoPagoFiltro);
+      : base.filter(m => this.coincideMetodoPago(m));
   }
 
   private coincideMetodoPago(m: any): boolean {
-    return this.metodoPagoFiltro === 0 || m.metodo_pago_id == this.metodoPagoFiltro;
+    if (this.metodoPagoFiltro === 0) return true;
+    if (this.metodoPagoFiltro === -1) return this.esSinFactura(m);
+    return m.metodo_pago_id == this.metodoPagoFiltro;
   }
 
   private coincideTab(tipo: 'ingreso' | 'egreso' | 'nomina' | 'inversion' | 'prestamo'): boolean {
