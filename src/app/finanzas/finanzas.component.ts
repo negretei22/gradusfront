@@ -1309,42 +1309,60 @@ export class FinanzasComponent implements OnInit {
 
   async exportarExcel() {
 
+    // Formato del archivo de ejemplo "2026-10 - Registro.xlsx":
+    // encabezado azul una sola vez, secciones con su color, totales con
+    // fórmulas y columnas hasta OBRA. Sin hoja de caja chica por ahora.
     const headers = [
       "No.", "TIPO DE MOVIMIENTO", "FECHA DE PAGO", "FECHA DE FACTURA",
-      "FOLIO FISCAL", "FOLIO COMPLEMENTO FISCAL", "RFC EMISOR", "NOMBRE O RAZÓN SOCIAL DEL EMISOR",
-      "CONCEPTO", "MONTO PAGADO", "IVA Acreditable (Pagado)",
-      "IVA Trasladado (Cobrado)", "ISR Retenido", "IVA Retenido", "TOTAL", "MÉTODO DE PAGO"
+      "RFC EMISOR", "NOMBRE O RAZÓN SOCIAL DEL EMISOR", "CONCEPTO", "MONTO",
+      "IVA Acreditable (Pagado)", "IVA Trasladado (Cobrado)", "ISR Retenido",
+      "IVA Retenido", "TOTAL", "MÉTODO DE PAGO", "NOTAS", "OBRA"
     ];
 
+    const getTipoMovimientoLabel = (tipoId: any): string =>
+      tipoId == 1 ? 'INGRESO' : tipoId == 2 ? 'EGRESO' : 'INVERSIÓN';
 
-    const getTipoMovimientoLabel = (tipoId: any): string => {
-      return tipoId == 1 ? 'INGRESO' :
-        tipoId == 2 ? 'EGRESO' : 'INVERSIÓN';
-    };
-
-    const getMetodoPagoLabel = (metodoId: any): string => {
+    const getMetodoPagoLabel = (m: any): string => {
+      const nombre = String(m.metodo_pago || '').trim().toUpperCase();
+      if (nombre === 'TRANSFERENCIA') return 'TRANSFERENCIA ELECTRÓNICA DE FONDOS';
+      if (nombre) return nombre;
       const metodos: Record<number, string> = {
         1: 'EFECTIVO',
-        2: 'TRANSFERENCIA',
+        2: 'TRANSFERENCIA ELECTRÓNICA DE FONDOS',
         3: 'TARJETA DE DÉBITO',
         4: 'CHEQUE',
-        5: 'TARJETA DE CRÉDITO'
+        5: 'TARJETA DE CRÉDITO',
+        6: 'TARJETA DE DÉBITO BANORTE',
+        7: 'PAGO POR DEFINIR'
       };
-      return metodos[Number(metodoId)] || '';
+      return metodos[Number(m.metodo_pago_id)] || '';
     };
 
+    const getObraLabel = (m: any): string => {
+      if (!m.donde_aplica) return '';
+      const obra = (this.opcionesDondeAplicaCatalogo || [])
+        .find((o: any) => Number(o.id_donde_aplica) === Number(m.donde_aplica));
+      const nombre = String(obra?.nombre || '').trim().toUpperCase();
+      if (!nombre) return '';
+      return nombre.startsWith('OBRA') ? nombre : `OBRA ${nombre}`;
+    };
 
     const getIvaClasificado = (m: any) => {
       const ivaAcredRaw = Number(m.iva_acreditable || 0);
       const ivaTrasRaw = Number(m.iva_traslado || 0);
-
       // INGRESO (1): lo que viene en iva_acreditable en realidad es IVA trasladado (cobrado)
       if (Number(m.tipo_movimiento_id) === 1) {
         return { ivaAcred: 0, ivaTras: ivaAcredRaw + ivaTrasRaw };
       }
-
-      // EGRESO e INVERSIÓN: se queda igual que como viene
       return { ivaAcred: ivaAcredRaw, ivaTras: ivaTrasRaw };
+    };
+
+    const parseFecha = (valor: any): Date | '' => {
+      const texto = String(valor || '').split('T')[0];
+      if (!texto || texto.startsWith('1899') || texto.startsWith('1900') || texto.startsWith('0000')) return '';
+      const [anio, mes, dia] = texto.split('-').map(Number);
+      if (!anio || !mes || !dia) return '';
+      return new Date(anio, mes - 1, dia);
     };
 
     const formatRow = (m: any, index: number) => {
@@ -1352,25 +1370,32 @@ export class FinanzasComponent implements OnInit {
       const { ivaAcred, ivaTras } = getIvaClasificado(m);
       const isr = Number(m.isr_retenido || 0);
       const ivaRet = Number(m.iva_retenido || 0);
-      const total = importe + ivaAcred + ivaTras - isr - ivaRet;
+      const esIngreso = Number(m.tipo_movimiento_id) === 1;
+      // En ingresos el MONTO no incluye IVA; en egresos/nómina/inversiones
+      // el MONTO es el total pagado (gran_total), como en el ejemplo.
+      const monto = esIngreso
+        ? importe
+        : (Number(m.gran_total || 0) > 0
+          ? Number(m.gran_total)
+          : importe + ivaAcred + ivaTras - isr - ivaRet);
 
       return [
         index + 1,
         getTipoMovimientoLabel(m.tipo_movimiento_id),
-        m.fecha_pago?.split('T')[0],
-        (!m.fecha_factura || m.fecha_factura.startsWith('1899')) ? '' : m.fecha_factura.split('T')[0],
-        m.folio_fiscal,
-        m.folio_complemento_fiscal,
-        m.rfc,
-        m.razon_social,
-        m.concepto,
-        importe,
+        parseFecha(m.fecha_pago),
+        parseFecha(m.fecha_factura),
+        m.rfc || '',
+        m.razon_social || '',
+        m.concepto || '',
+        monto,
         ivaAcred,
         ivaTras,
         isr,
         ivaRet,
-        total,
-        m.metodo_pago
+        0, // TOTAL: se pone como fórmula al armar la hoja
+        getMetodoPagoLabel(m),
+        esIngreso ? 'El MONTO en los ingresos no incluye IVA' : '',
+        getObraLabel(m)
       ];
     };
 
@@ -1378,139 +1403,125 @@ export class FinanzasComponent implements OnInit {
       .sort((a: any, b: any) => a.orden - b.orden);
 
     const ingresos = movimientosOrdenados.filter((m: any) => m.tipo_movimiento_id == 1);
-    const egresos = movimientosOrdenados.filter(
-      (m: any) => m.tipo_movimiento_id == 2
-    );
-
-    const egresosSinNomina = egresos.filter((m: any) =>
-      m.categoria_id !== 2
-    );
-
-    const nomina = egresos.filter((m: any) =>
-      m.categoria_id == 2
-    );
-
+    const egresos = movimientosOrdenados.filter((m: any) => m.tipo_movimiento_id == 2);
+    const egresosSinNomina = egresos.filter((m: any) => m.categoria_id !== 2);
+    const nomina = egresos.filter((m: any) => m.categoria_id == 2);
     const inversiones = movimientosOrdenados.filter((m: any) => m.tipo_movimiento_id == 3);
 
-    const sum = (arr: any[], field: string) =>
-      arr.reduce((t, m) => t + Number(m[field] || 0), 0);
-
-    const calcTotales = (arr: any[]) => {
-      const importe = sum(arr, 'importe_sin_iva');
-
-      let ivaAcred = 0;
-      let ivaTras = 0;
-      arr.forEach((m) => {
-        const c = getIvaClasificado(m);
-        ivaAcred += c.ivaAcred;
-        ivaTras += c.ivaTras;
-      });
-
-      const isr = sum(arr, 'isr_retenido');
-      const ivaRet = sum(arr, 'iva_retenido');
-      const total = importe + ivaAcred + ivaTras - isr - ivaRet;
-      return { importe, ivaAcred, ivaTras, isr, ivaRet, total };
+    type FilaMeta = {
+      tipo: 'encabezado' | 'seccion' | 'dato' | 'totales' | 'vacia';
+      color?: string;
+      esIngreso?: boolean;
+      desde?: number;
+      hasta?: number;
     };
+    const sheetData: any[][] = [headers];
+    const meta: FilaMeta[] = [{ tipo: 'encabezado' }];
 
-    const totalIngresos = sum(ingresos, 'importe_sin_iva');
-    const totalGastos = sum(egresosSinNomina, 'importe_sin_iva');
-
-    const gastosConIVA = egresos
-      .filter((m: any) => Number(m.iva_acreditable) > 0)
-      .reduce((t, m) => t + Number(m.importe_sin_iva || 0), 0);
-
-    const sumIvaClasificado = (arr: any[], campo: 'ivaAcred' | 'ivaTras') =>
-      arr.reduce((t, m) => t + getIvaClasificado(m)[campo], 0);
-
-    const ivaTrasladado = sumIvaClasificado(ingresos, 'ivaTras');
-    const ivaAcreditable = sumIvaClasificado(egresos, 'ivaAcred');
-    const ivaPorPagar = ivaTrasladado - ivaAcreditable;
-
-
-    const isrRetenido = sum(egresos, 'isr_retenido');
-    const ivaRetenido = sum(egresos, 'iva_retenido');
-
-    const sheetData: any[][] = [];
-    const emptyRow = () => Array(headers.length).fill("");
-
-    const addSection = (title: string, data: any[]) => {
+    const addSection = (title: string, color: string, data: any[]) => {
       sheetData.push([title]);
-      sheetData.push(headers);
-
-      data.forEach((m, i) => sheetData.push(formatRow(m, i)));
-
-      const t = calcTotales(data);
-      sheetData.push([
-        ...emptyRow().slice(0, 8),
-        "TOTALES",
-        t.importe,
-        t.ivaAcred,
-        t.ivaTras,
-        t.isr,
-        t.ivaRet,
-        t.total,
-        ""
-      ]);
-
+      meta.push({ tipo: 'seccion', color });
+      const desde = sheetData.length + 1; // renglón Excel (1-based) del primer dato
+      data.forEach((m, i) => {
+        sheetData.push(formatRow(m, i));
+        meta.push({ tipo: 'dato', esIngreso: Number(m.tipo_movimiento_id) === 1 });
+      });
+      const hasta = sheetData.length; // renglón Excel del último dato
+      sheetData.push(['', '', '', '', '', '', 'TOTALES', 0, 0, 0, 0, 0, 0, '', '', '']);
+      meta.push({ tipo: 'totales', desde, hasta });
       sheetData.push([]);
-      sheetData.push([]);
+      meta.push({ tipo: 'vacia' });
     };
 
-    addSection("INGRESOS", ingresos);
-    addSection("EGRESOS", egresosSinNomina);
-    addSection("NÓMINA", nomina);
-
-    addSection("INVERSIONES", inversiones);
-
-    sheetData.push(emptyRow());
-    sheetData.push(["", "", "", "", "", "", "", "", "TOTALES GENERALES"]);
-
-    sheetData.push([...emptyRow().slice(0, 9), "INGRESOS (+)", totalIngresos]);
-    sheetData.push([...emptyRow().slice(0, 9), "GASTOS (-)", totalGastos]);
-
-    sheetData.push(emptyRow());
-    sheetData.push([...emptyRow().slice(0, 9), "GASTOS QUE GENERARON IVA", gastosConIVA]);
-
-    sheetData.push(emptyRow());
-    sheetData.push(["", "", "", "", "", "", "", "", "IVA"]);
-
-    sheetData.push([...emptyRow().slice(0, 9), "IVA TRASLADADO", ivaTrasladado]);
-    sheetData.push([...emptyRow().slice(0, 9), "IVA ACREDITABLE (-)", ivaAcreditable]);
-    sheetData.push([...emptyRow().slice(0, 9), "IVA POR PAGAR", ivaPorPagar]);
-
-    sheetData.push(emptyRow());
-    sheetData.push(["", "", "", "", "", "", "", "", "RETENCIONES"]);
-
-    sheetData.push([...emptyRow().slice(0, 9), "ISR RETENIDO", isrRetenido]);
-    sheetData.push([...emptyRow().slice(0, 9), "IVA RETENIDO", ivaRetenido]);
+    addSection('INGRESOS', 'D9EAD3', ingresos);
+    addSection('EGRESOS', 'FCE5CD', egresosSinNomina);
+    addSection('NÓMINA', 'D9D2E9', nomina);
+    addSection('INVERSIONES', 'EAD1DC', inversiones);
 
     const worksheet = XLSX.utils.aoa_to_sheet(sheetData);
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Finanzas');
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Hoja 1');
 
-    const ref = worksheet['!ref'];
-    if (ref) {
-      const range = XLSX.utils.decode_range(ref);
-      const moneyCols = [9, 10, 11, 12, 13, 14];
+    worksheet['!cols'] = [
+      { wch: 6.5 }, { wch: 13.4 }, { wch: 12.63 }, { wch: 12.63 },
+      { wch: 12.63 }, { wch: 35 }, { wch: 67.1 }, { wch: 13.4 },
+      { wch: 12.63 }, { wch: 12.63 }, { wch: 12.63 }, { wch: 12.63 },
+      { wch: 12.63 }, { wch: 15.8 }, { wch: 13.2 }, { wch: 12.63 }
+    ];
+    worksheet['!rows'] = meta.map(m =>
+      m.tipo === 'dato' ? { hpt: 32.25 } :
+      m.tipo === 'totales' ? { hpt: 29.25 } : {});
 
-      for (let R = range.s.r; R <= range.e.r; R++) {
-        moneyCols.forEach(C => {
-          const cell = XLSX.utils.encode_cell({ r: R, c: C });
-          if (worksheet[cell] && typeof worksheet[cell].v === 'number') {
-            worksheet[cell].z = '$#,##0.00';
-          }
+    const celda = (r: number, c: number) =>
+      worksheet[XLSX.utils.encode_cell({ r, c })];
+
+    meta.forEach((m, r) => {
+      const renglon = r + 1; // 1-based para las fórmulas
+      if (m.tipo === 'encabezado') {
+        headers.forEach((_, c) => {
+          const cell = celda(r, c);
+          if (!cell) return;
+          cell.s = {
+            font: { name: 'Calibri', sz: 10, bold: true },
+            fill: { patternType: 'solid', fgColor: { rgb: 'C9DAF8' } },
+            alignment: { horizontal: 'center', vertical: 'center', wrapText: true }
+          };
         });
-      }
-
-      for (let R = range.s.r; R <= range.e.r; R++) {
-        for (let C = range.s.c; C <= range.e.c; C++) {
-          const cell = XLSX.utils.encode_cell({ r: R, c: C });
-          if (worksheet[cell]) {
-            worksheet[cell].s = { font: { name: "Calibri", sz: 8 } };
+      } else if (m.tipo === 'seccion') {
+        const cell = celda(r, 0);
+        if (cell) {
+          cell.s = {
+            font: { name: 'Calibri', sz: 14, bold: true },
+            fill: { patternType: 'solid', fgColor: { rgb: m.color } },
+            alignment: { horizontal: 'left', vertical: 'center' }
+          };
+        }
+      } else if (m.tipo === 'dato') {
+        const total = celda(r, 12);
+        if (total) {
+          total.f = m.esIngreso
+            ? `H${renglon}+I${renglon}+J${renglon}+K${renglon}+L${renglon}`
+            : `H${renglon}`;
+        }
+        for (let c = 0; c < headers.length; c++) {
+          const cell = celda(r, c);
+          if (!cell) continue;
+          const horizontal =
+            [0, 1, 5, 13, 14, 15].includes(c) ? 'center' :
+            c >= 7 && c <= 12 ? 'right' : undefined;
+          cell.s = {
+            font: { name: 'Calibri', sz: c === 13 ? 8 : 9 },
+            alignment: { horizontal, vertical: 'center', wrapText: true }
+          };
+          if (c === 2 || c === 3) cell.z = 'yyyy-mm-dd';
+          if (c >= 7 && c <= 12) cell.z = '"$"#,##0.00';
+        }
+      } else if (m.tipo === 'totales') {
+        const hayDatos = (m.hasta ?? 0) >= (m.desde ?? 0);
+        for (let c = 0; c < headers.length; c++) {
+          const ref = XLSX.utils.encode_cell({ r, c });
+          if (!worksheet[ref]) worksheet[ref] = { t: 's', v: '' };
+          const cell = worksheet[ref];
+          if (c >= 7 && c <= 12) {
+            const col = XLSX.utils.encode_col(c);
+            cell.t = 'n';
+            cell.v = 0;
+            if (hayDatos) cell.f = `SUM(${col}${m.desde}:${col}${m.hasta})`;
+            cell.z = '"$"#,##0.00';
+          }
+          if (c <= 12) {
+            cell.s = {
+              font: { name: 'Calibri', sz: 9, bold: true },
+              fill: { patternType: 'solid', fgColor: { rgb: 'EFEFEF' } },
+              alignment: {
+                horizontal: c >= 7 ? 'right' : (c === 6 ? undefined : 'center'),
+                vertical: 'center', wrapText: true
+              }
+            };
           }
         }
       }
-    }
+    });
 
     const zip = new JSZip();
 
