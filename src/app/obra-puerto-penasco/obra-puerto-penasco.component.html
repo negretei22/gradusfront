@@ -50,6 +50,15 @@
             </div>
         </div>
 
+        <div class="filtro-grupo" *ngIf="obraFiltro === 1 || mostrarDetalle === 1">
+            <span class="filtro-label">FUENTE</span>
+            <div class="filtros-metodo-pago">
+                <button (click)="fuenteFiltro=0" [class.active]="fuenteFiltro===0">TODOS</button>
+                <button (click)="fuenteFiltro=1" [class.active]="fuenteFiltro===1">🧾 CAJA CHICA</button>
+                <button (click)="fuenteFiltro=2" [class.active]="fuenteFiltro===2">🖥️ GASTOS DEL SISTEMA</button>
+            </div>
+        </div>
+
         <div class="filtro-grupo">
             <span class="filtro-label">MÉTODO DE PAGO</span>
             <div class="filtros-metodo-pago">
