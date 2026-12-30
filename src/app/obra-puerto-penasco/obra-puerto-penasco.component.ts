@@ -7,6 +7,9 @@ import { AuthService } from '../core/services/auth.service';
 import { Router } from '@angular/router';
 import { HostListener } from '@angular/core';
 import * as XLSX from 'xlsx-js-style';
+import { saveAs } from 'file-saver';
+import JSZip from 'jszip';
+import { PDFDocument } from 'pdf-lib';
 
 
 interface Movimiento {
@@ -236,7 +239,13 @@ export class ObraPuertoPenascoComponent implements OnInit {
   }
 
 
-  exportarExcel(): void {
+  // Igual que en Finanzas: descarga un ZIP con el Excel y, en la carpeta
+  // Documentos, un PDF por registro que tenga archivos (factura +
+  // comprobante combinados), con la misma nomenclatura de Finanzas:
+  // "N. AAAA-MM - EGRESO - concepto - método de pago.pdf", donde N es el
+  // mismo No. del renglón en el Excel. Los registros de caja chica no
+  // tienen archivos, así que no generan PDF.
+  async exportarExcel(): Promise<void> {
     const datos = this.movimientosVisibles();
     const idObraExcel = this.obraFiltro !== 0 ? this.obraFiltro
       : (typeof this.mostrarDetalle === 'number' ? this.mostrarDetalle : 0);
@@ -301,7 +310,99 @@ export class ObraPuertoPenascoComponent implements OnInit {
 
     const obra = idObraExcel === 0 ? 'Obras'
       : (this.nombreObraDe(idObraExcel) || 'Obras').replace(/\./g, '').replace(/[^A-Za-z0-9ÁÉÍÓÚÑ]+/gi, '_');
-    XLSX.writeFile(wb, `Gastos_${obra}_${mes}_${this.filtroAnio}.xlsx`);
+    const nombreBase = `Gastos_${obra}_${mes}_${this.filtroAnio}`;
+
+    const zip = new JSZip();
+    zip.file(`${nombreBase}.xlsx`, XLSX.write(wb, { bookType: 'xlsx', type: 'array' }));
+    const carpetaDocumentos = zip.folder('Documentos');
+
+    const fixEncoding = (str: string): string => {
+      if (!str) return str;
+      try {
+        return decodeURIComponent(escape(str));
+      } catch {
+        return str;
+      }
+    };
+
+    const sanitizar = (str: string) =>
+      (str || '').replace(/[\\/:*?"<>|]/g, '-').trim();
+
+    const getExtension = (nombreArchivo: string) => {
+      const idx = nombreArchivo.lastIndexOf('.');
+      return idx >= 0 ? nombreArchivo.substring(idx).toLowerCase() : '';
+    };
+
+    const descargarBlob = async (nombreOriginal: string): Promise<Blob | null> => {
+      try {
+        const response = await fetch(`http://localhost:3000/uploads/movimientos/${nombreOriginal}`);
+        return response.ok ? await response.blob() : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const agregarArchivoAlPdf = async (pdfFinal: PDFDocument, blob: Blob, ext: string) => {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      if (ext === '.pdf') {
+        const pdfOrigen = await PDFDocument.load(bytes, { ignoreEncryption: true });
+        const paginas = await pdfFinal.copyPages(pdfOrigen, pdfOrigen.getPageIndices());
+        paginas.forEach(p => pdfFinal.addPage(p));
+        return;
+      }
+      let imagen;
+      if (ext === '.png') {
+        imagen = await pdfFinal.embedPng(bytes);
+      } else if (ext === '.jpg' || ext === '.jpeg') {
+        imagen = await pdfFinal.embedJpg(bytes);
+      } else {
+        return;
+      }
+      const { width, height } = imagen.scale(1);
+      const maxWidth = 595;
+      const escala = width > maxWidth ? maxWidth / width : 1;
+      const pagina = pdfFinal.addPage([width * escala, height * escala]);
+      pagina.drawImage(imagen, { x: 0, y: 0, width: width * escala, height: height * escala });
+    };
+
+    for (let idx = 0; idx < datos.length; idx++) {
+      const m: any = datos[idx];
+      const facturas = this.parseArchivosCampo(m.archivo_factura || '');
+      const comprobantes = this.parseArchivosCampo(m.archivo_pago || '');
+      if (facturas.length === 0 && comprobantes.length === 0) continue;
+
+      // Misma nomenclatura que Finanzas. El AAAA-MM sale del filtro; si el
+      // mes es TODOS, sale de la fecha de pago del registro.
+      const anioMes = this.filtroMes > 0
+        ? `${this.filtroAnio}-${String(this.filtroMes).padStart(2, '0')}`
+        : String(m.fecha_pago || '').slice(0, 7);
+      const metodo = m.metodo_pago || this.nombreMetodoPago(m.metodo_pago_id);
+      const nombreCompleto =
+        `${idx + 1}. ${anioMes} - EGRESO - ` +
+        `${sanitizar(m.concepto)}` +
+        `${metodo ? ' - ' + metodo : ''}`;
+      const baseNombre = nombreCompleto.substring(0, 100);
+
+      const pdfFinal = await PDFDocument.create();
+      let tuvoContenido = false;
+      for (const f of [...facturas, ...comprobantes]) {
+        const original = fixEncoding(f);
+        const blob = await descargarBlob(original);
+        if (!blob) continue;
+        try {
+          await agregarArchivoAlPdf(pdfFinal, blob, getExtension(original));
+          tuvoContenido = true;
+        } catch (e) {
+          console.warn(`No se pudo incrustar ${original}`, e);
+        }
+      }
+      if (tuvoContenido) {
+        carpetaDocumentos?.file(`${baseNombre}.pdf`, await pdfFinal.save());
+      }
+    }
+
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    saveAs(zipBlob, `${nombreBase}.zip`);
   }
 
   private formatearFecha(valor: string): string {
@@ -319,6 +420,8 @@ export class ObraPuertoPenascoComponent implements OnInit {
       case 3: return 'TARJETA DE DÉBITO';
       case 4: return 'CHEQUE';
       case 5: return 'TARJETA DE CRÉDITO';
+      case 6: return 'TARJETA DE DÉBITO BANORTE';
+      case 7: return 'PAGO POR DEFINIR';
       default: return '';
     }
   }
