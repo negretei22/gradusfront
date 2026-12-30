@@ -40,6 +40,8 @@ export class ObraPuertoPenascoComponent implements OnInit {
   movimientos: any[] = [];
   mostrarDetalle: 'general' | number | null = null; // number = id de la obra cuyo detalle está abierto
   metodoPagoFiltro: number = 0;
+  // Fuente del gasto: 0 = todos, 1 = solo caja chica, 2 = solo sistema.
+  fuenteFiltro: number = 0;
   donde_aplica?: number | string;
 
   puedeVer = false;
@@ -111,8 +113,13 @@ export class ObraPuertoPenascoComponent implements OnInit {
   }
 
   private get movimientosFiltradosPorPago(): any[] {
-    if (this.metodoPagoFiltro === 0) return this.movimientosObra;
-    return this.movimientosObra.filter(m => Number(m.metodo_pago_id) === this.metodoPagoFiltro);
+    let lista = this.movimientosObra;
+    if (this.metodoPagoFiltro !== 0) {
+      lista = lista.filter(m => Number(m.metodo_pago_id) === this.metodoPagoFiltro);
+    }
+    if (this.fuenteFiltro === 1) lista = lista.filter(m => m.es_caja_chica);
+    if (this.fuenteFiltro === 2) lista = lista.filter(m => !m.es_caja_chica);
+    return lista;
   }
 
   @HostListener('document:keydown.escape')
@@ -176,6 +183,7 @@ export class ObraPuertoPenascoComponent implements OnInit {
   seleccionarObra(obraValue: number): void {
     this.obraFiltro = obraValue;
     this.origenFiltro = 0;
+    this.fuenteFiltro = 0;
     if (typeof this.mostrarDetalle === 'number') {
       // Si el detalle abierto era de esta misma obra, sigue abierto como general;
       // si era de otra obra, se cierra.
@@ -226,6 +234,7 @@ export class ObraPuertoPenascoComponent implements OnInit {
           metodo_pago_id: 0,
           donde_aplica: dondeAplica,
           folio_fiscal: '',
+          es_caja_chica: true,
         }));
     } catch (err) {
       console.error(`Error leyendo caja chica (${valorObra}):`, err);
@@ -472,6 +481,9 @@ export class ObraPuertoPenascoComponent implements OnInit {
     if (this.metodoPagoFiltro !== 0) {
       lista = lista.filter((m: Movimiento) => m.metodo_pago_id === this.metodoPagoFiltro);
     }
+
+    if (this.fuenteFiltro === 1) lista = lista.filter((m: any) => m.es_caja_chica);
+    if (this.fuenteFiltro === 2) lista = lista.filter((m: any) => !m.es_caja_chica);
 
     return lista;
   }
